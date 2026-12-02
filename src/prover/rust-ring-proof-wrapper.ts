@@ -143,11 +143,32 @@ export type BatchVerifyRingVrfRust = (
   items: RingBatchItem[],
 ) => boolean
 
+export type ComputeRingCommitmentV35Rust = (
+  srsBytes: Uint8Array,
+  ringKeysBytes: Uint8Array,
+  capacity: number,
+) => Uint8Array
+
+export type VerifyRingVrfV35Rust = (
+  srsBytes: Uint8Array,
+  ringKeysBytes: Uint8Array,
+  inputBytes: Uint8Array,
+  auxData: Uint8Array,
+  signatureBytes: Uint8Array,
+) => boolean
+
+export type RingVrfOutputHashV35Rust = (
+  signatureBytes: Uint8Array,
+) => Uint8Array
+
 let rustVerifyRingVrf: VerifyRingVrfRust | null = null
 let rustComputeRingCommitment: ComputeRingCommitmentRust | null = null
 let rustComputeRingVerifierKey: ComputeRingVerifierKeyRust | null = null
 let rustVerifyRingVrfWithKey: VerifyRingVrfWithKeyRust | null = null
 let rustBatchVerifyRingVrf: BatchVerifyRingVrfRust | null = null
+let rustComputeRingCommitmentV35: ComputeRingCommitmentV35Rust | null = null
+let rustVerifyRingVrfV35: VerifyRingVrfV35Rust | null = null
+let rustRingVrfOutputHashV35: RingVrfOutputHashV35Rust | null = null
 
 try {
   const native = loadRingProofNative()
@@ -252,6 +273,43 @@ try {
       )
     }
   }
+  if (native?.computeRingCommitmentV35) {
+    const fn = native.computeRingCommitmentV35
+    rustComputeRingCommitmentV35 = (
+      srsBytes: Uint8Array,
+      ringKeysBytes: Uint8Array,
+      capacity: number,
+    ): Uint8Array => {
+      validateComputeRingCommitmentInputs({ srsBytes, ringKeysBytes })
+      return serializeCommitmentToOutput(
+        fn(Buffer.from(srsBytes), Buffer.from(ringKeysBytes), capacity),
+      )
+    }
+  }
+  if (native?.verifyRingVrfV35) {
+    const fn = native.verifyRingVrfV35
+    rustVerifyRingVrfV35 = (
+      srsBytes: Uint8Array,
+      ringKeysBytes: Uint8Array,
+      inputBytes: Uint8Array,
+      auxData: Uint8Array,
+      signatureBytes: Uint8Array,
+    ): boolean => {
+      return fn(
+        Buffer.from(srsBytes),
+        Buffer.from(ringKeysBytes),
+        Buffer.from(inputBytes),
+        Buffer.from(auxData),
+        Buffer.from(signatureBytes),
+      )
+    }
+  }
+  if (native?.ringVrfOutputHashV35) {
+    const fn = native.ringVrfOutputHashV35
+    rustRingVrfOutputHashV35 = (signatureBytes: Uint8Array): Uint8Array => {
+      return new Uint8Array(fn(Buffer.from(signatureBytes)))
+    }
+  }
 } catch {}
 
 export function getRustProveRingProof(): ProveRingProofRust | null {
@@ -288,4 +346,16 @@ export function getRustVerifyRingVrfWithKey(): VerifyRingVrfWithKeyRust | null {
 
 export function getRustBatchVerifyRingVrf(): BatchVerifyRingVrfRust | null {
   return rustBatchVerifyRingVrf
+}
+
+export function getRustComputeRingCommitmentV35(): ComputeRingCommitmentV35Rust | null {
+  return rustComputeRingCommitmentV35
+}
+
+export function getRustVerifyRingVrfV35(): VerifyRingVrfV35Rust | null {
+  return rustVerifyRingVrfV35
+}
+
+export function getRustRingVrfOutputHash(): RingVrfOutputHashV35Rust | null {
+  return rustRingVrfOutputHashV35
 }

@@ -8,6 +8,7 @@ import {
 import { BANDERSNATCH_VRF_CONFIG } from '../config/bandersnatch-vrf-config.ts'
 import { PedersenVRFProver } from '../prover/pedersen.ts'
 import type { RingVRFInput } from '../prover/ring-kzg.ts'
+import { getRustVerifyRingVrfV35 } from '../prover/rust-ring-proof-wrapper.ts'
 import { PedersenVRFVerifier } from './pedersen.ts'
 
 function replaceNullKeyWithPadding(keyBytes: Uint8Array): Uint8Array {
@@ -25,6 +26,14 @@ function flattenRingKeys(ringKeys: Uint8Array[]): Uint8Array {
   return ringKeysBytes
 }
 
+function flattenRingKeysRaw(ringKeys: Uint8Array[]): Uint8Array {
+  const ringKeysBytes = new Uint8Array(ringKeys.length * 32)
+  for (let i = 0; i < ringKeys.length; i++) {
+    ringKeysBytes.set(ringKeys[i]!, i * 32)
+  }
+  return ringKeysBytes
+}
+
 function assertRingProofNotFullStructure(ringProofBytes: Uint8Array): void {
   if (ringProofBytes.length === 784) {
     console.error(
@@ -38,15 +47,18 @@ function assertRingProofNotFullStructure(ringProofBytes: Uint8Array): void {
 
 export class RingVRFVerifierW3F {
   private readonly backend: RingBackend
+  private readonly srsBytes: Uint8Array | null
 
   constructor(srsFilePath: string)
   constructor(options: { backend: RingBackend })
   constructor(srsFilePathOrOptions: string | { backend: RingBackend }) {
     if (typeof srsFilePathOrOptions === 'object') {
       this.backend = srsFilePathOrOptions.backend
+      this.srsBytes = null
       return
     }
     const srsBytes = readFileSync(srsFilePathOrOptions)
+    this.srsBytes = srsBytes
     const backend = createNapiRingBackend(srsBytes)
     if (!backend) {
       throw new Error(
@@ -57,6 +69,30 @@ export class RingVRFVerifierW3F {
   }
 
   async init(): Promise<void> {}
+
+  verifyRawV35(
+    ringKeys: Uint8Array[],
+    input: Uint8Array,
+    auxData: Uint8Array,
+    signature: Uint8Array,
+  ): boolean {
+    if (!this.srsBytes) {
+      throw new Error('Ring VRF verify (v0.8.1) requires the SRS file')
+    }
+    const verify = getRustVerifyRingVrfV35()
+    if (!verify) {
+      throw new Error(
+        'Ring VRF verify (v0.8.1) requires the native ring VRF backend',
+      )
+    }
+    return verify(
+      this.srsBytes,
+      flattenRingKeysRaw(ringKeys),
+      input,
+      auxData,
+      signature,
+    )
+  }
 
   verify(
     ringKeys: Uint8Array[],

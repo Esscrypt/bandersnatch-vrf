@@ -28,6 +28,19 @@ export interface RingProofNativeBinding {
     ringSize: number,
     items: Array<{ proofBytes: Buffer; keyCommitmentBytes: Buffer }>,
   ) => boolean
+  computeRingCommitmentV35?: (
+    srsBytes: Buffer,
+    ringKeysBytes: Buffer,
+    capacity: number,
+  ) => Buffer
+  verifyRingVrfV35?: (
+    srsBytes: Buffer,
+    ringKeysBytes: Buffer,
+    inputBytes: Buffer,
+    auxData: Buffer,
+    signatureBytes: Buffer,
+  ) => boolean
+  ringVrfOutputHashV35?: (signatureBytes: Buffer) => Buffer
   proveIetfVrf?: (
     secretKeyBytes: Buffer,
     inputBytes: Buffer,

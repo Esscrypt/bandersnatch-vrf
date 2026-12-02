@@ -94,3 +94,45 @@ pub fn batch_verify_ring_vrf(
     pbnjam_ring_proof_core::batch_verify_ring_vrf(vk_bytes.as_ref(), ring_size, &items)
         .map_err(|e| Error::from_reason(e.to_string()))
 }
+
+#[napi]
+pub fn compute_ring_commitment_v35(
+    srs_bytes: Buffer,
+    ring_keys_bytes: Buffer,
+    capacity: u32,
+) -> Result<Buffer> {
+    pbnjam_ring_proof_core::compute_ring_commitment_v35(
+        srs_bytes.as_ref(),
+        ring_keys_bytes.as_ref(),
+        capacity,
+    )
+    .map(Buffer::from)
+    .map_err(|e| Error::from_reason(e.to_string()))
+}
+
+#[napi]
+pub fn verify_ring_vrf_v35(
+    srs_bytes: Buffer,
+    ring_keys_bytes: Buffer,
+    input_bytes: Buffer,
+    aux_data: Buffer,
+    signature_bytes: Buffer,
+) -> Result<bool> {
+    pbnjam_ring_proof_core::verify_ring_vrf_v35(
+        srs_bytes.as_ref(),
+        ring_keys_bytes.as_ref(),
+        input_bytes.as_ref(),
+        aux_data.as_ref(),
+        signature_bytes.as_ref(),
+    )
+    .map_err(|e| Error::from_reason(e.to_string()))
+}
+
+#[napi]
+pub fn ring_vrf_output_hash_v35(signature_bytes: Buffer) -> Result<Buffer> {
+    pbnjam_ring_proof_core::ring_vrf_output_hash_v35(signature_bytes.as_ref())
+        .map(Buffer::from)
+        .map_err(|e| Error::from_reason(e.to_string()))
+}
+
+

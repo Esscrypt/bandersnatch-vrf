@@ -5,9 +5,18 @@ import {
   type IETFVRFVerifier,
   type IETFVRFVerifierWasm,
 } from '@pbnjam/bandersnatch-vrf'
-import type { Safe } from '@pbnjam/types'
-import { safeError, safeResult } from '@pbnjam/types'
+import {
+  isJamV081OrLater,
+  type JamVersion,
+  type Safe,
+  safeError,
+  safeResult,
+} from '@pbnjam/types'
 import { bytesToHex } from 'viem'
+import {
+  getRustThinVrfOutput,
+  getRustVerifyThinVrf,
+} from '../prover/rust-thin-vrf-wrapper.ts'
 import { getCommitmentFromGamma } from './gamma.ts'
 
 const XENTROPY = new TextEncoder().encode('jam_entropy')
@@ -59,6 +68,7 @@ export function verifyEntropyVRFSignature(
   signature: Uint8Array,
   sealOutput: Uint8Array,
   verifier: IETFVRFVerifier | IETFVRFVerifierWasm,
+  jamVersion?: JamVersion,
 ): Safe<boolean> {
   if (validatorPublicKey.length !== 32) {
     return safeError(new Error('Validator public key must be 32 bytes'))
@@ -77,6 +87,24 @@ export function verifyEntropyVRFSignature(
   context.set(XENTROPY, offset)
   offset += XENTROPY.length
   context.set(sealOutput, offset)
+
+  if (jamVersion && isJamV081OrLater(jamVersion)) {
+    const verifyThin = getRustVerifyThinVrf()
+    if (!verifyThin) {
+      return safeError(
+        new Error('Entropy VRF (v0.8.1) requires the native thin VRF backend'),
+      )
+    }
+    try {
+      return safeResult(
+        verifyThin(validatorPublicKey, context, signature, new Uint8Array(0)),
+      )
+    } catch (error) {
+      return safeError(
+        error instanceof Error ? error : new Error(String(error)),
+      )
+    }
+  }
 
   let isValid: boolean
   try {
@@ -109,9 +137,30 @@ export function verifyEntropyVRFSignature(
   return safeResult(isValid)
 }
 
-export function banderout(sealSignature: Uint8Array): Safe<Uint8Array> {
+export function banderout(
+  sealSignature: Uint8Array,
+  jamVersion?: JamVersion,
+): Safe<Uint8Array> {
   if (sealSignature.length !== 96) {
     return safeError(new Error('Seal signature must be 96 bytes'))
+  }
+
+  if (jamVersion && isJamV081OrLater(jamVersion)) {
+    const thinVrfOutput = getRustThinVrfOutput()
+    if (!thinVrfOutput) {
+      return safeError(
+        new Error(
+          'Seal banderout (v0.8.1) requires the native thin VRF backend',
+        ),
+      )
+    }
+    try {
+      return safeResult(thinVrfOutput(sealSignature.slice(0, 32)))
+    } catch (error) {
+      return safeError(
+        error instanceof Error ? error : new Error(String(error)),
+      )
+    }
   }
 
   const gammaFromProof = sealSignature.slice(0, 32)

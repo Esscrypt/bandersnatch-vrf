@@ -6,6 +6,7 @@ import { PedersenVRFProver } from './pedersen.ts'
 import type { RingVRFInput, RingVRFResult } from './ring-kzg.ts'
 import {
   getRustComputeRingCommitment,
+  getRustComputeRingCommitmentV35,
   getRustProveRingProof,
 } from './rust-ring-proof-wrapper.ts'
 
@@ -125,5 +126,20 @@ export class RingVRFProverW3F {
       throw new Error(RUST_REQUIRED_MSG)
     }
     return rustCompute(this.srsBytes, ringKeysBytes)
+  }
+
+  computeRingCommitmentV35(ringKeys: Uint8Array[], capacity = 0): Uint8Array {
+    if (!this.srsBytes) {
+      throw new Error('Ring VRF commitment (v0.8.1) requires the SRS file')
+    }
+    const ringKeysBytes = new Uint8Array(ringKeys.length * 32)
+    for (let i = 0; i < ringKeys.length; i++) {
+      ringKeysBytes.set(ringKeys[i], i * 32)
+    }
+    const rustCompute = getRustComputeRingCommitmentV35()
+    if (!rustCompute) {
+      throw new Error(RUST_REQUIRED_MSG)
+    }
+    return rustCompute(this.srsBytes, ringKeysBytes, capacity)
   }
 }
