@@ -24,6 +24,9 @@ export type VerifyThinVrfPartsRust = (
 
 export type ThinVrfOutputRust = (outputPointBytes: Uint8Array) => Uint8Array
 
+export type DeriveThinVrfSecretRust = (seedBytes: Uint8Array) => Uint8Array
+
+let rustDeriveThinVrfSecret: DeriveThinVrfSecretRust | null = null
 let rustProveThinVrf: ProveThinVrfRust | null = null
 let rustVerifyThinVrf: VerifyThinVrfRust | null = null
 let rustThinVrfOutput: ThinVrfOutputRust | null = null
@@ -31,6 +34,11 @@ let rustVerifyThinVrfParts: VerifyThinVrfPartsRust | null = null
 
 try {
   const native = loadRingProofNative()
+
+  if (native?.deriveThinVrfSecretKey) {
+    rustDeriveThinVrfSecret = (seedBytes: Uint8Array): Uint8Array =>
+      new Uint8Array(native.deriveThinVrfSecretKey!(Buffer.from(seedBytes)))
+  }
 
   if (native?.proveThinVrf) {
     rustProveThinVrf = (
@@ -86,6 +94,10 @@ try {
       new Uint8Array(native.thinVrfOutput!(Buffer.from(outputPointBytes)))
   }
 } catch {}
+
+export function getRustDeriveThinVrfSecret(): DeriveThinVrfSecretRust | null {
+  return rustDeriveThinVrfSecret
+}
 
 export function getRustProveThinVrf(): ProveThinVrfRust | null {
   return rustProveThinVrf

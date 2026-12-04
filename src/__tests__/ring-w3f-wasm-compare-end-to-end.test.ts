@@ -6,6 +6,7 @@ import { RingVRFProverW3F } from '../prover/ring-kzg-w3f.ts'
 import { RingVRFVerifierW3F } from '../verifier/ring-w3f.ts'
 import { PedersenVRFProver } from '../prover/pedersen.ts'
 import { getBanderoutFromGamma, getCommitmentFromGamma } from '../utils/gamma.ts'
+import { DEFAULT_JAM_VERSION } from '@pbnjam/types'
 import type { RingVRFInput } from '../prover/ring-kzg.ts'
 import path from 'node:path'
 import { BANDERSNATCH_VRF_CONFIG } from '../config/bandersnatch-vrf-config.ts'
@@ -172,7 +173,7 @@ describe('Ring VRF End-to-End Tests (WASM)', () => {
 
           const actualGamma = bytesToHex(proofResult.gamma).slice(2)
           const actualBeta = bytesToHex(getCommitmentFromGamma(proofResult.gamma)).slice(2)
-          const actualBanderout = bytesToHex(getBanderoutFromGamma(proofResult.gamma)).slice(2)
+          const actualBanderout = bytesToHex(getBanderoutFromGamma(proofResult.gamma, DEFAULT_JAM_VERSION)).slice(2)
           
           console.log(`\n--- VRF Output Values ---`)
           console.log(`Expected gamma: ${vector.gamma}`)

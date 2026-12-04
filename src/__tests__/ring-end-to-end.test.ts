@@ -7,6 +7,7 @@ import { RingVRFProver, type RingVRFInput } from '../prover/ring-kzg.ts'
 import { RingVRFVerifier } from '../verifier/ring.ts'
 import { PedersenVRFProver } from '../prover/pedersen.ts'
 import { getBanderoutFromGamma, getCommitmentFromGamma } from '../utils/gamma.ts'
+import { DEFAULT_JAM_VERSION } from '@pbnjam/types'
 
 const testVectorsPath = join(
   __dirname,
@@ -138,7 +139,7 @@ describe('Ring VRF End-to-End Tests (Pure TypeScript)', () => {
 
         const actualGamma = bytesToHex(proof!.gamma).slice(2)
         const actualBeta = bytesToHex(getCommitmentFromGamma(proof!.gamma)).slice(2)
-        const actualBanderout = bytesToHex(getBanderoutFromGamma(proof!.gamma)).slice(2)
+        const actualBanderout = bytesToHex(getBanderoutFromGamma(proof!.gamma, DEFAULT_JAM_VERSION)).slice(2)
         const computedBlinding = PedersenVRFProver.generateBlindingFactor(
           secretKey,
           PedersenVRFProver.hashToCurve(ringInput.input),

@@ -7,6 +7,7 @@ import {
 import type {
   AuditAnnouncement,
   IConfigService,
+  JamVersion,
   Safe,
   WorkReport,
 } from '@pbnjam/types'
@@ -24,6 +25,7 @@ export interface AuditSignatureResult {
 export function generateTranche0AuditSignature(
   validatorSecretKey: Uint8Array,
   blockHeaderVrfOutput: Uint8Array,
+  jamVersion: JamVersion,
 ): Safe<AuditSignatureResult> {
   if (validatorSecretKey.length !== 32) {
     return safeError(new Error('Validator secret key must be 32 bytes'))
@@ -45,7 +47,7 @@ export function generateTranche0AuditSignature(
     new Uint8Array(0),
   )
 
-  const banderoutResult = getBanderoutFromGamma(vrfResult.gamma)
+  const banderoutResult = getBanderoutFromGamma(vrfResult.gamma, jamVersion)
 
   return safeResult({
     signature: vrfResult.proof,
@@ -58,6 +60,7 @@ export function generateTrancheNAuditSignature(
   blockHeaderVrfOutput: Uint8Array,
   workReport: WorkReport,
   trancheNumber: number,
+  jamVersion: JamVersion,
 ): Safe<AuditSignatureResult> {
   if (validatorSecretKey.length !== 32) {
     return safeError(new Error('Validator secret key must be 32 bytes'))
@@ -108,7 +111,7 @@ export function generateTrancheNAuditSignature(
     new Uint8Array(0),
   )
 
-  const banderoutResult = getBanderoutFromGamma(vrfResult.gamma)
+  const banderoutResult = getBanderoutFromGamma(vrfResult.gamma, jamVersion)
 
   return safeResult({
     signature: vrfResult.proof,
@@ -219,12 +222,14 @@ export function generateAuditSignature(
   validatorSecretKey: Uint8Array,
   blockHeaderVrfOutput: Uint8Array,
   trancheNumber: number,
+  jamVersion: JamVersion,
   workReport?: WorkReport,
 ): Safe<AuditSignatureResult> {
   if (trancheNumber === 0) {
     return generateTranche0AuditSignature(
       validatorSecretKey,
       blockHeaderVrfOutput,
+      jamVersion,
     )
   } else {
     if (!workReport) {
@@ -235,6 +240,7 @@ export function generateAuditSignature(
       blockHeaderVrfOutput,
       workReport,
       trancheNumber,
+      jamVersion,
     )
   }
 }

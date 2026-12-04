@@ -3,9 +3,15 @@ import * as ed from '@noble/ed25519'
 import { blake2b } from '@noble/hashes/blake2.js'
 import { sha512 } from '@noble/hashes/sha2.js'
 import { BandersnatchCurve } from '@pbnjam/bandersnatch'
-import type { ValidatorCredentials } from '@pbnjam/types'
-import { type Safe, safeError, safeResult } from '@pbnjam/types'
+import type { JamVersion, ValidatorCredentials } from '@pbnjam/types'
+import {
+  isJamV081OrLater,
+  type Safe,
+  safeError,
+  safeResult,
+} from '@pbnjam/types'
 import { bytesToHex, type Hex, hexToBytes } from 'viem'
+import { getRustDeriveThinVrfSecret } from '../prover/rust-thin-vrf-wrapper.ts'
 
 ed.hashes.sha512 = (...m: Uint8Array[]) => sha512(ed.etc.concatBytes(...m))
 
@@ -201,14 +207,41 @@ function generateBLSKeyPairFromSeed(
 
 function generateBandersnatchKeyPairFromSeed(
   bandersnatchSecretSeed: Uint8Array,
+  jamVersion: JamVersion,
 ): Safe<{ publicKey: Uint8Array; privateKey: Uint8Array }> {
   try {
-    const hashBytes = sha512(bandersnatchSecretSeed)
-    let v = 0n
-    for (let i = 0; i < hashBytes.length; i++) {
-      v += BigInt(hashBytes[i]) << (8n * BigInt(i))
+    let privateKeyScalar: bigint
+    let privateKeyBytes: Uint8Array
+
+    if (jamVersion && isJamV081OrLater(jamVersion)) {
+      const deriveThinVrfSecret = getRustDeriveThinVrfSecret()
+      if (!deriveThinVrfSecret) {
+        return safeError(
+          new Error(
+            'Bandersnatch key derivation (v0.8.1) requires the native thin VRF backend',
+          ),
+        )
+      }
+      privateKeyBytes = deriveThinVrfSecret(bandersnatchSecretSeed)
+      privateKeyScalar = 0n
+      for (let i = 0; i < privateKeyBytes.length; i++) {
+        privateKeyScalar += BigInt(privateKeyBytes[i]) << (8n * BigInt(i))
+      }
+    } else {
+      const hashBytes = sha512(bandersnatchSecretSeed)
+      let v = 0n
+      for (let i = 0; i < hashBytes.length; i++) {
+        v += BigInt(hashBytes[i]) << (8n * BigInt(i))
+      }
+      privateKeyScalar = mod(v, BandersnatchCurve.CURVE_ORDER)
+      privateKeyBytes = new Uint8Array(32)
+      let temp = privateKeyScalar
+      for (let i = 0; i < 32; i++) {
+        privateKeyBytes[i] = Number(temp & 0xffn)
+        temp >>= 8n
+      }
     }
-    const privateKeyScalar = mod(v, BandersnatchCurve.CURVE_ORDER)
+
     if (privateKeyScalar === 0n) {
       return safeError(
         new Error('Generated scalar is zero, invalid for bandersnatch'),
@@ -219,12 +252,6 @@ function generateBandersnatchKeyPairFromSeed(
       privateKeyScalar,
     )
     const publicKey = BandersnatchCurve.pointToBytes(publicKeyPoint)
-    const privateKeyBytes = new Uint8Array(32)
-    let temp = privateKeyScalar
-    for (let i = 0; i < 32; i++) {
-      privateKeyBytes[i] = Number(temp & 0xffn)
-      temp >>= 8n
-    }
     return safeResult({ publicKey, privateKey: privateKeyBytes })
   } catch (error) {
     return safeError(
@@ -237,6 +264,7 @@ function generateBandersnatchKeyPairFromSeed(
 
 export function generateValidatorKeyPairFromSeed(
   seed: Uint8Array,
+  jamVersion: JamVersion,
 ): Safe<ValidatorCredentials> {
   const [error, secretSeeds] = deriveSecretSeeds(seed)
   if (error) return safeError(error)
@@ -252,7 +280,10 @@ export function generateValidatorKeyPairFromSeed(
   if (blsError) return safeError(blsError)
 
   const [bandersnatchError, bandersnatchKeyPair] =
-    generateBandersnatchKeyPairFromSeed(secretSeeds.bandersnatchSecretSeed)
+    generateBandersnatchKeyPairFromSeed(
+      secretSeeds.bandersnatchSecretSeed,
+      jamVersion,
+    )
   if (bandersnatchError) return safeError(bandersnatchError)
 
   const metadata = new Uint8Array(128)
@@ -267,8 +298,9 @@ export function generateValidatorKeyPairFromSeed(
 
 export function generateDevAccountValidatorKeyPair(
   validatorIndex: number,
+  jamVersion: JamVersion,
 ): Safe<ValidatorCredentials> {
   const [seedError, seed] = generateTrivialSeed(validatorIndex)
   if (seedError) return safeError(seedError)
-  return generateValidatorKeyPairFromSeed(seed!)
+  return generateValidatorKeyPairFromSeed(seed!, jamVersion)
 }

@@ -8,6 +8,7 @@ import {
   verifyAuditSignature,
 } from '../utils/audit-signature.ts'
 import { type Hex, generateDevAccountValidatorKeyPair } from '../utils/core.ts'
+import { DEFAULT_JAM_VERSION } from '@pbnjam/types'
 import type { WorkReport, AuditAnnouncement, IValidatorSetManager, ValidatorKeyTuple } from '@pbnjam/types'
 import { generateAnnouncementSignature, verifyAnnouncementSignature } from '../utils/announcement.ts'
 import { IETFVRFVerifier } from '@pbnjam/bandersnatch-vrf'
@@ -19,7 +20,7 @@ describe('Audit Signature Functions', () => {
   const blockHeaderVrfOutput = new Uint8Array(32).fill(3)
   const trancheNumber = 1n
   
-  const [aliceKeyPairError, aliceKeyPair] = generateDevAccountValidatorKeyPair(0)
+  const [aliceKeyPairError, aliceKeyPair] = generateDevAccountValidatorKeyPair(0, DEFAULT_JAM_VERSION)
   if (aliceKeyPairError) {
     throw new Error(`Failed to generate Alice's key pair: ${aliceKeyPairError.message}`)
   }
@@ -48,7 +49,7 @@ describe('Audit Signature Functions', () => {
     results: [],
   }
 
-  const [bobKeyPairError, bobKeyPair] = generateDevAccountValidatorKeyPair(1)
+  const [bobKeyPairError, bobKeyPair] = generateDevAccountValidatorKeyPair(1, DEFAULT_JAM_VERSION)
   if (bobKeyPairError) {
     throw new Error(`Failed to generate Bob's key pair: ${bobKeyPairError.message}`)
   }
@@ -122,10 +123,12 @@ describe('Audit Signature Functions', () => {
       const [, r1] = generateTranche0AuditSignature(
         aliceKeyPair.bandersnatchKeyPair.privateKey,
         blockHeaderVrfOutput,
+        DEFAULT_JAM_VERSION,
       )
       const [, r2] = generateTranche0AuditSignature(
         aliceKeyPair.bandersnatchKeyPair.privateKey,
         blockHeaderVrfOutput,
+        DEFAULT_JAM_VERSION,
       )
       expect(r1!.signature).toEqual(r2!.signature)
       expect(r1!.banderoutResult).toEqual(r2!.banderoutResult)
@@ -135,10 +138,12 @@ describe('Audit Signature Functions', () => {
       const [, r1] = generateTranche0AuditSignature(
         aliceKeyPair.bandersnatchKeyPair.privateKey,
         new Uint8Array(32).fill(0x01),
+        DEFAULT_JAM_VERSION,
       )
       const [, r2] = generateTranche0AuditSignature(
         aliceKeyPair.bandersnatchKeyPair.privateKey,
         new Uint8Array(32).fill(0x02),
+        DEFAULT_JAM_VERSION,
       )
       expect(r1!.banderoutResult).not.toEqual(r2!.banderoutResult)
     })
@@ -149,6 +154,7 @@ describe('Audit Signature Functions', () => {
       const [, genResult] = generateTranche0AuditSignature(
         aliceKeyPair.bandersnatchKeyPair.privateKey,
         blockHeaderVrfOutput,
+        DEFAULT_JAM_VERSION,
       )
       const [error, isValid] = verifyTranche0AuditSignature(
         bobKeyPair.bandersnatchKeyPair.publicKey,
@@ -164,6 +170,7 @@ describe('Audit Signature Functions', () => {
       const [, genResult] = generateTranche0AuditSignature(
         aliceKeyPair.bandersnatchKeyPair.privateKey,
         blockHeaderVrfOutput,
+        DEFAULT_JAM_VERSION,
       )
       const [error, isValid] = verifyTranche0AuditSignature(
         aliceKeyPair.bandersnatchKeyPair.publicKey,
@@ -181,6 +188,7 @@ describe('Audit Signature Functions', () => {
         blockHeaderVrfOutput,
         mockWorkReport,
         1,
+        DEFAULT_JAM_VERSION,
       )
       const [error, isValid] = verifyTrancheNAuditSignature(
         aliceKeyPair.bandersnatchKeyPair.publicKey,
@@ -200,11 +208,13 @@ describe('Audit Signature Functions', () => {
       const [directError, directResult] = generateTranche0AuditSignature(
         aliceKeyPair.bandersnatchKeyPair.privateKey,
         blockHeaderVrfOutput,
+        DEFAULT_JAM_VERSION,
       )
       const [convError, convResult] = generateAuditSignature(
         aliceKeyPair.bandersnatchKeyPair.privateKey,
         blockHeaderVrfOutput,
         0,
+        DEFAULT_JAM_VERSION,
       )
       expect(directError).toBeUndefined()
       expect(convError).toBeUndefined()
@@ -218,11 +228,13 @@ describe('Audit Signature Functions', () => {
         blockHeaderVrfOutput,
         mockWorkReport,
         3n,
+        DEFAULT_JAM_VERSION,
       )
       const [convError, convResult] = generateAuditSignature(
         aliceKeyPair.bandersnatchKeyPair.privateKey,
         blockHeaderVrfOutput,
         3n,
+        DEFAULT_JAM_VERSION,
         mockWorkReport,
       )
       expect(directError).toBeUndefined()
@@ -235,6 +247,7 @@ describe('Audit Signature Functions', () => {
         aliceKeyPair.bandersnatchKeyPair.privateKey,
         blockHeaderVrfOutput,
         5n,
+        DEFAULT_JAM_VERSION,
       )
       expect(error).toBeDefined()
       expect(error!.message).toContain('Work report is required')
@@ -245,6 +258,7 @@ describe('Audit Signature Functions', () => {
         aliceKeyPair.bandersnatchKeyPair.privateKey,
         blockHeaderVrfOutput,
         0,
+        DEFAULT_JAM_VERSION,
       )
       const [error, isValid] = verifyAuditSignature(
         aliceKeyPair.bandersnatchKeyPair.publicKey,
@@ -262,6 +276,7 @@ describe('Audit Signature Functions', () => {
         aliceKeyPair.bandersnatchKeyPair.privateKey,
         blockHeaderVrfOutput,
         2n,
+        DEFAULT_JAM_VERSION,
         mockWorkReport,
       )
       const [error, isValid] = verifyAuditSignature(
@@ -374,6 +389,7 @@ describe('Audit Signature Functions', () => {
       const [gen0Error, gen0Result] = generateTranche0AuditSignature(
         aliceKeyPair.bandersnatchKeyPair.privateKey,
         blockHeaderVrfOutput,
+        DEFAULT_JAM_VERSION,
       )
       expect(gen0Error).toBeUndefined()
       expect(gen0Result).toBeDefined()
@@ -392,6 +408,7 @@ describe('Audit Signature Functions', () => {
         blockHeaderVrfOutput,
         mockWorkReport,
         trancheNumber,
+        DEFAULT_JAM_VERSION,
       )
       expect(genNError).toBeUndefined()
       expect(genNResult).toBeDefined()

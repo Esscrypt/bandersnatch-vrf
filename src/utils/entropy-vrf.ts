@@ -14,6 +14,7 @@ import {
 } from '@pbnjam/types'
 import { bytesToHex } from 'viem'
 import {
+  getRustProveThinVrf,
   getRustThinVrfOutput,
   getRustVerifyThinVrf,
 } from '../prover/rust-thin-vrf-wrapper.ts'
@@ -24,6 +25,7 @@ const XENTROPY = new TextEncoder().encode('jam_entropy')
 export function generateEntropyVRFSignature(
   validatorSecretKey: Uint8Array,
   sealOutput: Uint8Array,
+  jamVersion: JamVersion,
 ): Safe<{
   signature: Uint8Array
   banderoutResult: Uint8Array
@@ -42,6 +44,34 @@ export function generateEntropyVRFSignature(
   offset += XENTROPY.length
   context.set(sealOutput, offset)
 
+  if (jamVersion && isJamV081OrLater(jamVersion)) {
+    const proveThin = getRustProveThinVrf()
+    if (!proveThin) {
+      return safeError(
+        new Error('Entropy VRF (v0.8.1) requires the native thin VRF backend'),
+      )
+    }
+    const thinProof = proveThin(
+      validatorSecretKey,
+      context,
+      new Uint8Array(0),
+    )
+    if (thinProof.length !== 96) {
+      console.warn('Thin VRF signature has unexpected length', {
+        expected: 96,
+        actual: thinProof.length,
+      })
+    }
+    const thinOutput = getRustThinVrfOutput()
+    if (!thinOutput) {
+      return safeError(
+        new Error('Entropy VRF (v0.8.1) requires the native thin VRF backend'),
+      )
+    }
+    const banderoutResult = thinOutput(thinProof.slice(0, 32))
+    return safeResult({ signature: thinProof, banderoutResult })
+  }
+
   const vrfResult = IETFVRFProver.prove(
     validatorSecretKey,
     context,
@@ -55,7 +85,7 @@ export function generateEntropyVRFSignature(
     })
   }
 
-  const banderoutResult = getBanderoutFromGamma(vrfResult.gamma)
+  const banderoutResult = getBanderoutFromGamma(vrfResult.gamma, jamVersion)
 
   return safeResult({
     signature: vrfResult.proof,
@@ -68,7 +98,7 @@ export function verifyEntropyVRFSignature(
   signature: Uint8Array,
   sealOutput: Uint8Array,
   verifier: IETFVRFVerifier | IETFVRFVerifierWasm,
-  jamVersion?: JamVersion,
+  jamVersion: JamVersion,
 ): Safe<boolean> {
   if (validatorPublicKey.length !== 32) {
     return safeError(new Error('Validator public key must be 32 bytes'))
@@ -139,7 +169,7 @@ export function verifyEntropyVRFSignature(
 
 export function banderout(
   sealSignature: Uint8Array,
-  jamVersion?: JamVersion,
+  jamVersion: JamVersion,
 ): Safe<Uint8Array> {
   if (sealSignature.length !== 96) {
     return safeError(new Error('Seal signature must be 96 bytes'))

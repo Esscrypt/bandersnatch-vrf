@@ -1,4 +1,5 @@
 import { performance } from 'node:perf_hooks'
+import { DEFAULT_JAM_VERSION } from '@pbnjam/types'
 import { BandersnatchCurve, Bandersnatch } from '@pbnjam/bandersnatch'
 import { IETFVRFProver } from '../prover/ietf.ts'
 import { IETFVRFVerifier } from '../verifier/ietf.ts'
@@ -57,9 +58,9 @@ function bench(label: string, fn: () => void, warmup = 3, rounds = 20): { avg: n
   return result
 }
 
-const [keyErr, aliceKeys] = generateDevAccountValidatorKeyPair(0)
+const [keyErr, aliceKeys] = generateDevAccountValidatorKeyPair(0, DEFAULT_JAM_VERSION)
 if (keyErr) throw keyErr
-const [, bobKeys] = generateDevAccountValidatorKeyPair(1)
+const [, bobKeys] = generateDevAccountValidatorKeyPair(1, DEFAULT_JAM_VERSION)
 
 const secretKey = aliceKeys.bandersnatchKeyPair.privateKey
 const publicKey = aliceKeys.bandersnatchKeyPair.publicKey
@@ -91,9 +92,9 @@ const mockWorkReport: WorkReport = {
   results: [],
 }
 
-const [, entropyGenResult] = generateEntropyVRFSignature(secretKey, sealOutput)
-const [, audit0GenResult] = generateTranche0AuditSignature(secretKey, blockHeaderVrfOutput)
-const [, auditNGenResult] = generateTrancheNAuditSignature(secretKey, blockHeaderVrfOutput, mockWorkReport, 1n)
+const [, entropyGenResult] = generateEntropyVRFSignature(secretKey, sealOutput, DEFAULT_JAM_VERSION)
+const [, audit0GenResult] = generateTranche0AuditSignature(secretKey, blockHeaderVrfOutput, DEFAULT_JAM_VERSION)
+const [, auditNGenResult] = generateTrancheNAuditSignature(secretKey, blockHeaderVrfOutput, mockWorkReport, 1n, DEFAULT_JAM_VERSION)
 
 const testWorkReports = [
   { coreIndex: 0n, workReportHash: '0x1111111111111111111111111111111111111111111111111111111111111111' as const },
@@ -185,7 +186,7 @@ console.log()
 console.log('--- 4. Banderout & Gamma Hash ---')
 const gammaBytes = ietfProofResult.gamma
 const getBanderoutBench = bench('getBanderoutFromGamma', () => {
-  getBanderoutFromGamma(gammaBytes)
+  getBanderoutFromGamma(gammaBytes, DEFAULT_JAM_VERSION)
 })
 const getCommitBench = bench('getCommitmentFromGamma (64-byte)', () => {
   getCommitmentFromGamma(gammaBytes)
@@ -197,25 +198,25 @@ console.log()
 
 console.log('--- 5. Entropy VRF (Gray Paper Eq. 158) ---')
 const entropyGen = bench('generateEntropyVRFSignature', () => {
-  generateEntropyVRFSignature(secretKey, sealOutput)
+  generateEntropyVRFSignature(secretKey, sealOutput, DEFAULT_JAM_VERSION)
 })
 const entropyVerify = bench('verifyEntropyVRFSignature (Pure TS)', () => {
-  verifyEntropyVRFSignature(publicKey, entropyGenResult!.signature, sealOutput, verifierTS)
+  verifyEntropyVRFSignature(publicKey, entropyGenResult!.signature, sealOutput, verifierTS, DEFAULT_JAM_VERSION)
 })
 let entropyVerifyWasm: ReturnType<typeof bench> | undefined
 if (verifierWasm!) {
   entropyVerifyWasm = bench('verifyEntropyVRFSignature (WASM)', () => {
-    verifyEntropyVRFSignature(publicKey, entropyGenResult!.signature, sealOutput, verifierWasm)
+    verifyEntropyVRFSignature(publicKey, entropyGenResult!.signature, sealOutput, verifierWasm, DEFAULT_JAM_VERSION)
   })
 }
 const banderoutBench = bench('banderout (extract from 96-byte sig)', () => {
-  banderout(entropyGenResult!.signature)
+  banderout(entropyGenResult!.signature, DEFAULT_JAM_VERSION)
 })
 console.log()
 
 console.log('--- 6. Audit Signatures ---')
 const auditGen0 = bench('generateTranche0AuditSignature', () => {
-  generateTranche0AuditSignature(secretKey, blockHeaderVrfOutput)
+  generateTranche0AuditSignature(secretKey, blockHeaderVrfOutput, DEFAULT_JAM_VERSION)
 })
 const auditVerify0 = bench('verifyTranche0AuditSignature (Pure TS)', () => {
   verifyTranche0AuditSignature(publicKey, audit0GenResult!.signature, blockHeaderVrfOutput, verifierTS)
@@ -227,7 +228,7 @@ if (verifierWasm!) {
   })
 }
 const auditGenN = bench('generateTrancheNAuditSignature', () => {
-  generateTrancheNAuditSignature(secretKey, blockHeaderVrfOutput, mockWorkReport, 1n)
+  generateTrancheNAuditSignature(secretKey, blockHeaderVrfOutput, mockWorkReport, 1n, DEFAULT_JAM_VERSION)
 })
 const auditVerifyN = bench('verifyTrancheNAuditSignature (Pure TS)', () => {
   verifyTrancheNAuditSignature(publicKey, auditNGenResult!.signature, blockHeaderVrfOutput, mockWorkReport, 1n, verifierTS)
@@ -277,7 +278,7 @@ console.log()
 
 console.log('--- 10. Key Derivation (JIP-5) ---')
 const keyDerive = bench('generateDevAccountValidatorKeyPair', () => {
-  generateDevAccountValidatorKeyPair(42)
+  generateDevAccountValidatorKeyPair(42, DEFAULT_JAM_VERSION)
 })
 console.log()
 

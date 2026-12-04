@@ -40,6 +40,26 @@ pub fn prove_ietf_vrf(
     Ok(result)
 }
 
+/// Derives the Bandersnatch secret scalar for a validator seed using the
+/// GP 0.8.1 (Bandersnatch VRF draft 35) keyset derivation.
+pub fn derive_thin_vrf_secret_key(seed: &[u8]) -> Result<[u8; 32], CoreError> {
+    let seed_bytes: [u8; 32] = seed
+        .try_into()
+        .map_err(|_| CoreError::new("Seed must be exactly 32 bytes"))?;
+
+    let secret = ark_vrf_v35::suites::bandersnatch::Secret::from_seed(seed_bytes);
+
+    let mut out = Vec::with_capacity(32);
+    ark_vrf_v35::reexports::ark_serialize::CanonicalSerialize::serialize_compressed(
+        secret.scalar(),
+        &mut out,
+    )
+    .map_err(|e| CoreError::new(format!("Failed to serialize secret scalar: {e:?}")))?;
+
+    out.try_into()
+        .map_err(|_| CoreError::new("Serialized secret scalar has unexpected length"))
+}
+
 pub fn verify_ietf_vrf(
     public_key: &[u8],
     input: &[u8],

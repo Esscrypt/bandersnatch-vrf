@@ -2,6 +2,13 @@ use napi::bindgen_prelude::*;
 use napi_derive::napi;
 
 #[napi]
+pub fn derive_thin_vrf_secret_key(seed_bytes: Buffer) -> Result<Buffer> {
+    pbnjam_ring_proof_core::derive_thin_vrf_secret_key(seed_bytes.as_ref())
+        .map(|bytes| Buffer::from(bytes.to_vec()))
+        .map_err(|e| Error::from_reason(e.to_string()))
+}
+
+#[napi]
 pub fn prove_ietf_vrf(
     secret_key_bytes: Buffer,
     input_bytes: Buffer,

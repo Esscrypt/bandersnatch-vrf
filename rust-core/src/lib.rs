@@ -5,7 +5,7 @@ pub mod packed;
 pub mod ring;
 pub mod ring_v35;
 
-pub use ietf::{prove_ietf_vrf, verify_ietf_vrf};
+pub use ietf::{derive_thin_vrf_secret_key, prove_ietf_vrf, verify_ietf_vrf};
 pub use ring::{
     batch_verify_ring_vrf, compute_ring_commitment, compute_ring_verifier_key, prove_ring_proof,
     verify_ring_vrf, verify_ring_vrf_with_key, RingBatchItemBytes,

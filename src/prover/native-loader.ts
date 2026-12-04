@@ -52,6 +52,7 @@ export interface RingProofNativeBinding {
     proofBytes: Buffer,
     auxData: Buffer,
   ) => boolean
+  deriveThinVrfSecretKey?: (seedBytes: Buffer) => Buffer
   proveThinVrf?: (
     secretKeyBytes: Buffer,
     alphaBytes: Buffer,

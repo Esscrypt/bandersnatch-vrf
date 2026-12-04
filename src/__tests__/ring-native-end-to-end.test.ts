@@ -6,6 +6,7 @@ import { RingVRFProverW3F } from '../prover/ring-kzg-w3f.ts'
 import { RingVRFVerifierW3F } from '../verifier/ring-w3f.ts'
 import { PedersenVRFProver } from '../prover/pedersen.ts'
 import { getBanderoutFromGamma, getCommitmentFromGamma } from '../utils/gamma.ts'
+import { DEFAULT_JAM_VERSION } from '@pbnjam/types'
 import type { RingVRFInput } from '../prover/ring-kzg.ts'
 
 const testVectorsPath = join(
@@ -159,7 +160,7 @@ describe('Ring VRF End-to-End Tests (Native)', () => {
 
           const actualGamma = bytesToHex(proofResult.gamma).slice(2)
           const actualBeta = bytesToHex(getCommitmentFromGamma(proofResult.gamma)).slice(2)
-          const actualBanderout = bytesToHex(getBanderoutFromGamma(proofResult.gamma)).slice(2)
+          const actualBanderout = bytesToHex(getBanderoutFromGamma(proofResult.gamma, DEFAULT_JAM_VERSION)).slice(2)
           
           console.log(`\n--- VRF Output Values ---`)
           console.log(`Expected gamma: ${vector.gamma}`)
