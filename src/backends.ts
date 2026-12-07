@@ -2,10 +2,10 @@ import { blake2b } from '@noble/hashes/blake2.js'
 import { bytesToHex } from 'viem'
 import { getRustVerifyIetfVrf } from './prover/rust-ietf-vrf-wrapper.ts'
 import {
-  getRustBatchVerifyRingVrf,
-  getRustComputeRingVerifierKey,
-  getRustVerifyRingVrf,
-  getRustVerifyRingVrfWithKey,
+  getRustBatchVerifyRingVrfLegacy,
+  getRustComputeRingVerifierKeyLegacy,
+  getRustVerifyRingVrfLegacy,
+  getRustVerifyRingVrfWithKeyLegacy,
 } from './prover/rust-ring-proof-wrapper.ts'
 
 export type RingReference = { readonly id: number }
@@ -53,10 +53,10 @@ export function unwrapSyncBackendResult<T>(
 export function createNapiRingBackend(
   srsBytes: Uint8Array,
 ): RingBackend | null {
-  const computeVk = getRustComputeRingVerifierKey()
-  const batchFn = getRustBatchVerifyRingVrf()
-  const verifyWithKey = getRustVerifyRingVrfWithKey()
-  const verify = getRustVerifyRingVrf()
+  const computeVk = getRustComputeRingVerifierKeyLegacy()
+  const batchFn = getRustBatchVerifyRingVrfLegacy()
+  const verifyWithKey = getRustVerifyRingVrfWithKeyLegacy()
+  const verify = getRustVerifyRingVrfLegacy()
   if (!batchFn && !verifyWithKey && !verify) return null
 
   type StoredRing = {

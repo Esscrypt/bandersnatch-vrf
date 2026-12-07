@@ -27,7 +27,7 @@ Results are from a single run per backend. Timings may vary with OS load, therma
 |---------|--------|----------|----------------|
 | **Pure TypeScript** | `RingVRFProver` | `RingVRFVerifier` | Full Plonk/KZG in TypeScript (`ring-kzg.ts`, `verifier/ring.ts`) |
 | **WASM** | `RingVRFProverWasm` | `RingVRFVerifierWasm` | Rust compiled to WebAssembly (ark-vrf-wasm) |
-| **W3F (native)** | `RingVRFProverW3F` | `RingVRFVerifierW3F` | Native Rust via napi-rs (`rust-ring-proof`) |
+| **W3F (native)** | `RingVRFProverLegacy` | `RingVRFVerifierLegacy` | Native Rust via napi-rs (`rust-ring-proof`) |
 
 All three backends use the same SRS, produce **interchangeable** proofs (identical gamma/beta), and any verifier accepts proofs from any prover.
 

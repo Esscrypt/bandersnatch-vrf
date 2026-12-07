@@ -47,10 +47,10 @@ pub fn derive_thin_vrf_secret_key(seed: &[u8]) -> Result<[u8; 32], CoreError> {
         .try_into()
         .map_err(|_| CoreError::new("Seed must be exactly 32 bytes"))?;
 
-    let secret = ark_vrf_v35::suites::bandersnatch::Secret::from_seed(seed_bytes);
+    let secret = ark_vrf_latest::suites::bandersnatch::Secret::from_seed(seed_bytes);
 
     let mut out = Vec::with_capacity(32);
-    ark_vrf_v35::reexports::ark_serialize::CanonicalSerialize::serialize_compressed(
+    ark_vrf_latest::reexports::ark_serialize::CanonicalSerialize::serialize_compressed(
         secret.scalar(),
         &mut out,
     )

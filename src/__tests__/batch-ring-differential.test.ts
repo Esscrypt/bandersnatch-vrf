@@ -29,7 +29,7 @@ function load() {
   const shared = vectors.filter((v: { ring_pks: string }) => v.ring_pks === topRing)
   const ringKeys = hexToBytes(topRing)
   const ringSize = ringKeys.length / 32
-  const vk = native.computeRingVerifierKey(srs, ringKeys)
+  const vk = native.computeRingVerifierKeyLegacy(srs, ringKeys)
   const items = shared.map((v: { ring_proof: string; proof_pk_com: string }) => ({
     proofBytes: Buffer.from(hexToBytes(v.ring_proof)),
     keyCommitmentBytes: Buffer.from(hexToBytes(v.proof_pk_com)),
@@ -46,24 +46,24 @@ describe('batch ring verification differential', () => {
   it('each proof verifies singly (cached-VK path)', () => {
     const { vk, ringSize, items } = load()
     for (const it of items) {
-      expect(native.verifyRingVrfWithKey(vk, it.proofBytes, it.keyCommitmentBytes, ringSize)).toBe(true)
+      expect(native.verifyRingVrfWithKeyLegacy(vk, it.proofBytes, it.keyCommitmentBytes, ringSize)).toBe(true)
     }
   })
 
   it('accepts the batch of all valid proofs', () => {
     const { vk, ringSize, items } = load()
-    expect(native.batchVerifyRingVrf(vk, ringSize, items)).toBe(true)
+    expect(native.batchVerifyRingVrfLegacy(vk, ringSize, items)).toBe(true)
   })
 
   it('a single-item batch equals single verify', () => {
     const { vk, ringSize, items } = load()
-    expect(native.batchVerifyRingVrf(vk, ringSize, [items[0]])).toBe(true)
+    expect(native.batchVerifyRingVrfLegacy(vk, ringSize, [items[0]])).toBe(true)
   })
 
   it('accepts a larger batch with repeats (all valid)', () => {
     const { vk, ringSize, items } = load()
     const big = [items[0], items[1], items[0], items[1]]
-    expect(native.batchVerifyRingVrf(vk, ringSize, big)).toBe(true)
+    expect(native.batchVerifyRingVrfLegacy(vk, ringSize, big)).toBe(true)
   })
 
   it('rejects the batch if any proof is tampered', () => {
@@ -71,7 +71,7 @@ describe('batch ring verification differential', () => {
     const bad = [items[0], { ...items[1], proofBytes: Buffer.from(flip(items[1].proofBytes)) }]
     let result: boolean
     try {
-      result = native.batchVerifyRingVrf(vk, ringSize, bad)
+      result = native.batchVerifyRingVrfLegacy(vk, ringSize, bad)
     } catch {
       result = false
     }
@@ -84,6 +84,6 @@ describe('batch ring verification differential', () => {
       { proofBytes: items[0].proofBytes, keyCommitmentBytes: items[1].keyCommitmentBytes },
       { proofBytes: items[1].proofBytes, keyCommitmentBytes: items[0].keyCommitmentBytes },
     ]
-    expect(native.batchVerifyRingVrf(vk, ringSize, swapped)).toBe(false)
+    expect(native.batchVerifyRingVrfLegacy(vk, ringSize, swapped)).toBe(false)
   })
 })

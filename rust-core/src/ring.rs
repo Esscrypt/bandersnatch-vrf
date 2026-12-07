@@ -1,297 +1,179 @@
-use ark_bls12_381::Bls12_381;
-use ark_ed_on_bls12_381_bandersnatch::{EdwardsAffine, Fq, Fr};
-use ark_serialize::{CanonicalDeserialize, CanonicalSerialize};
-use w3f_pcs::pcs::kzg::KZG;
-use w3f_ring_proof::ring_prover::RingProver;
-use w3f_ring_proof::ring_verifier::RingVerifier;
-use w3f_ring_proof::ArkTranscript as RingArkTranscript;
-use w3f_ring_proof::RingProof as W3fRingProof;
-use w3f_ring_proof::VerifierKey as RingVerifierKey;
-
-use crate::padding::{
-    deserialize_ring_keys, keys_for_index, pcs_domain_size_from_ring_size,
-    piop_domain_size_from_ring_size, ring_piop_params, bandersnatch_accumulator_base,
-    bandersnatch_blinding_base, bandersnatch_padding, KEY_SIZE, SUITE_ID, PcsParams,
+use ark_vrf_latest::reexports::ark_serialize::{CanonicalDeserialize, CanonicalSerialize};
+use ark_vrf_latest::suites::bandersnatch::{
+    AffinePoint, BandersnatchSha512Ell2, Input, Output, PcsParams, Public, RingProof, RingSetup,
+    Secret, VrfIo,
 };
+
 use crate::CoreError;
 
-pub struct RingBatchItemBytes {
-    pub proof_bytes: Vec<u8>,
-    pub key_commitment_bytes: Vec<u8>,
+const KEY_SIZE: usize = 32;
+const SECRET_KEY_SIZE: usize = 32;
+
+fn split_signature(signature: &[u8]) -> Result<(Output, RingProof), CoreError> {
+    let mut cursor = signature;
+    let output = Output::deserialize_compressed(&mut cursor)
+        .map_err(|e| CoreError::new(format!("Failed to deserialize output: {e:?}")))?;
+    let proof = RingProof::deserialize_compressed(&mut cursor)
+        .map_err(|e| CoreError::new(format!("Failed to deserialize ring proof: {e:?}")))?;
+    Ok((output, proof))
 }
 
-fn deserialize_srs(srs: &[u8]) -> Result<PcsParams, CoreError> {
-    PcsParams::deserialize_uncompressed_unchecked(&mut &srs[..])
-        .map_err(|e| CoreError::new(format!("Failed to deserialize SRS: {:?}", e)))
+fn deserialize_output_unchecked(signature: &[u8]) -> Result<Output, CoreError> {
+    let mut cursor = signature;
+    Output::deserialize_compressed_unchecked(&mut cursor)
+        .map_err(|e| CoreError::new(format!("Failed to deserialize output: {e:?}")))
 }
 
-fn truncate_pcs_params(
-    pcs_params: &mut PcsParams,
-    ring_size: usize,
-    too_small: String,
-) -> Result<(), CoreError> {
-    let pcs_domain_size = pcs_domain_size_from_ring_size(ring_size);
-    if pcs_params.powers_in_g1.len() < pcs_domain_size || pcs_params.powers_in_g2.len() < 2 {
-        return Err(CoreError::new(too_small));
-    }
-    pcs_params.powers_in_g1.truncate(pcs_domain_size);
-    pcs_params.powers_in_g2.truncate(2);
-    Ok(())
+fn load_setup(srs: &[u8], ring_size: usize) -> Result<RingSetup, CoreError> {
+    let pcs_params = PcsParams::deserialize_uncompressed_unchecked(&mut &srs[..])
+        .map_err(|e| CoreError::new(format!("Failed to deserialize SRS: {e:?}")))?;
+    RingSetup::from_pcs_params(ring_size, pcs_params)
+        .map_err(|e| CoreError::new(format!("Failed to build ring setup: {e:?}")))
 }
 
-pub fn prove_ring_proof(
-    srs: &[u8],
-    ring_keys: &[u8],
-    blinding_factor: &[u8],
-    prover_index: u32,
-) -> Result<Vec<u8>, CoreError> {
+fn parse_ring_keys(ring_keys: &[u8]) -> Result<Vec<AffinePoint>, CoreError> {
     if ring_keys.len() % KEY_SIZE != 0 {
         return Err(CoreError::new("Invalid ring keys length"));
     }
-    let ring_size = ring_keys.len() / KEY_SIZE;
-
-    let mut pcs_params = deserialize_srs(srs)?;
-    let piop_domain_size = piop_domain_size_from_ring_size(ring_size);
-    let pcs_domain_size = pcs_domain_size_from_ring_size(ring_size);
-    let g1_len = pcs_params.powers_in_g1.len();
-    let g2_len = pcs_params.powers_in_g2.len();
-
-    truncate_pcs_params(
-        &mut pcs_params,
-        ring_size,
-        format!(
-            "SRS too small: need powers_in_g1.len() >= {} and powers_in_g2.len() >= 2, got {} and {}",
-            pcs_domain_size, g1_len, g2_len
-        ),
-    )?;
-
-    let ring_keys = deserialize_ring_keys(ring_keys);
-
-    let blinding_factor = Fr::deserialize_compressed(blinding_factor)
-        .map_err(|e| CoreError::new(format!("Failed to deserialize blinding factor: {:?}", e)))?;
-
-    let ring_piop_params = ring_piop_params(piop_domain_size);
-    let keys_for_index = keys_for_index(&ring_keys, piop_domain_size);
-
-    let (prover_key, _verifier_key) =
-        w3f_ring_proof::index::<_, KZG<Bls12_381>, _>(&pcs_params, &ring_piop_params, keys_for_index);
-
-    let transcript = RingArkTranscript::new(SUITE_ID);
-    let ring_prover = RingProver::init(
-        prover_key,
-        ring_piop_params,
-        prover_index as usize,
-        transcript,
-    );
-    let proof = ring_prover.prove(blinding_factor);
-
-    let mut proof_bytes = Vec::new();
-    proof
-        .serialize_compressed(&mut proof_bytes)
-        .map_err(|e| CoreError::new(format!("Failed to serialize proof: {:?}", e)))?;
-
-    Ok(proof_bytes)
+    let padding = RingSetup::padding_point();
+    let mut keys = Vec::with_capacity(ring_keys.len() / KEY_SIZE);
+    for chunk in ring_keys.chunks_exact(KEY_SIZE) {
+        let key = if chunk.iter().all(|&b| b == 0) {
+            padding
+        } else {
+            AffinePoint::deserialize_compressed(chunk).unwrap_or(padding)
+        };
+        keys.push(key);
+    }
+    Ok(keys)
 }
 
-pub fn compute_ring_commitment(srs: &[u8], ring_keys: &[u8]) -> Result<Vec<u8>, CoreError> {
-    let mut pcs_params = deserialize_srs(srs)?;
+fn parse_ring_count(ring_keys: &[u8]) -> Result<usize, CoreError> {
+    if ring_keys.len() % KEY_SIZE != 0 {
+        return Err(CoreError::new("Invalid ring keys length"));
+    }
+    Ok(ring_keys.len() / KEY_SIZE)
+}
 
-    let ring_size = ring_keys.len() / KEY_SIZE;
-    let piop_domain_size = piop_domain_size_from_ring_size(ring_size);
-    let pcs_domain_size = pcs_domain_size_from_ring_size(ring_size);
-    let g1_len = pcs_params.powers_in_g1.len();
-    let g2_len = pcs_params.powers_in_g2.len();
+pub fn ring_vrf_output_hash(signature: &[u8]) -> Result<Vec<u8>, CoreError> {
+    let output = deserialize_output_unchecked(signature)?;
+    Ok(output.hash::<32>().to_vec())
+}
 
-    truncate_pcs_params(
-        &mut pcs_params,
-        ring_size,
-        format!(
-            "SRS too small: need powers_in_g1.len() >= {} and powers_in_g2.len() >= 2, got {} and {}",
-            pcs_domain_size, g1_len, g2_len
-        ),
-    )?;
+pub fn prove_ring_vrf(
+    srs: &[u8],
+    ring_keys: &[u8],
+    secret_key: &[u8],
+    input_data: &[u8],
+    aux_data: &[u8],
+    prover_index: u32,
+) -> Result<Vec<u8>, CoreError> {
+    let setup = load_setup(srs, parse_ring_count(ring_keys)?)?;
+    let pks = parse_ring_keys(ring_keys)?;
+    if prover_index as usize >= pks.len() {
+        return Err(CoreError::new("Prover index out of range"));
+    }
+    if secret_key.len() != SECRET_KEY_SIZE {
+        return Err(CoreError::new(format!(
+            "Secret key must be {SECRET_KEY_SIZE} bytes"
+        )));
+    }
+    let secret = Secret::deserialize_compressed(&mut &secret_key[..])
+        .map_err(|e| CoreError::new(format!("Failed to deserialize secret key: {e:?}")))?;
+    let input = Input::new(input_data).ok_or_else(|| CoreError::new("Failed to hash input"))?;
+    let prover_key = setup
+        .prover_key(&pks)
+        .map_err(|e| CoreError::new(format!("Failed to build prover key: {e:?}")))?;
+    let ring_prover = setup.ring_prover(prover_key, prover_index as usize);
+    let io = secret.vrf_io(input);
+    let proof = <Secret as ark_vrf_latest::ring::Prover<BandersnatchSha512Ell2>>::prove(
+        &secret,
+        [io],
+        aux_data,
+        &ring_prover,
+    );
 
-    let ring_keys = deserialize_ring_keys(ring_keys);
-    let ring_piop_params = ring_piop_params(piop_domain_size);
-    let keys_for_index = keys_for_index(&ring_keys, piop_domain_size);
+    let mut out = Vec::new();
+    io.output
+        .serialize_compressed(&mut out)
+        .map_err(|e| CoreError::new(format!("Failed to serialize output: {e:?}")))?;
+    proof
+        .serialize_compressed(&mut out)
+        .map_err(|e| CoreError::new(format!("Failed to serialize ring proof: {e:?}")))?;
+    Ok(out)
+}
 
-    let (_prover_key, verifier_key): (_, RingVerifierKey<Fq, KZG<Bls12_381>>) =
-        w3f_ring_proof::index::<_, KZG<Bls12_381>, _>(&pcs_params, &ring_piop_params, keys_for_index);
+pub fn compute_ring_commitment(
+    srs: &[u8],
+    ring_keys: &[u8],
+    capacity: u32,
+) -> Result<Vec<u8>, CoreError> {
+    let capacity = if capacity == 0 {
+        parse_ring_count(ring_keys)?
+    } else {
+        capacity as usize
+    };
+    let setup = load_setup(srs, capacity)?;
+    let pks = parse_ring_keys(ring_keys)?;
+    let verifier_key = setup
+        .verifier_key(&pks)
+        .map_err(|e| CoreError::new(format!("Failed to build verifier key: {e:?}")))?;
     let commitment = verifier_key.commitment();
-
-    let mut result = Vec::with_capacity(144);
-    commitment.points[0]
-        .serialize_compressed(&mut result)
-        .map_err(|e| CoreError::new(format!("Failed to serialize cx: {:?}", e)))?;
-    commitment.points[1]
-        .serialize_compressed(&mut result)
-        .map_err(|e| CoreError::new(format!("Failed to serialize cy: {:?}", e)))?;
-    commitment.ring_selector
-        .serialize_compressed(&mut result)
-        .map_err(|e| CoreError::new(format!("Failed to serialize selector: {:?}", e)))?;
-
-    Ok(result)
+    let mut out = Vec::new();
+    commitment
+        .serialize_compressed(&mut out)
+        .map_err(|e| CoreError::new(format!("Failed to serialize commitment: {e:?}")))?;
+    Ok(out)
 }
 
 pub fn verify_ring_vrf(
     srs: &[u8],
-    proof: &[u8],
     ring_keys: &[u8],
-    key_commitment: &[u8],
+    input_data: &[u8],
+    aux_data: &[u8],
+    signature: &[u8],
 ) -> Result<bool, CoreError> {
-    let mut pcs_params = deserialize_srs(srs)?;
-
-    let proof: W3fRingProof<Fq, KZG<Bls12_381>> = W3fRingProof::deserialize_compressed(proof)
-        .map_err(|e| CoreError::new(format!("Failed to deserialize proof: {:?}", e)))?;
-
-    let ring_size = ring_keys.len() / KEY_SIZE;
-    let piop_domain_size = piop_domain_size_from_ring_size(ring_size);
-    let pcs_domain_size = pcs_domain_size_from_ring_size(ring_size);
-
-    truncate_pcs_params(
-        &mut pcs_params,
-        ring_size,
-        format!(
-            "SRS too small for verification: need powers_in_g1.len() >= {} and powers_in_g2.len() >= 2",
-            pcs_domain_size
-        ),
-    )?;
-
-    let ring_keys = deserialize_ring_keys(ring_keys);
-
-    let key_commitment = EdwardsAffine::deserialize_compressed(key_commitment)
-        .map_err(|e| CoreError::new(format!("Failed to deserialize key commitment: {:?}", e)))?;
-
-    let ring_piop_params = ring_piop_params(piop_domain_size);
-    let keys_for_index = keys_for_index(&ring_keys, piop_domain_size);
-
-    let (_prover_key, verifier_key): (_, RingVerifierKey<Fq, KZG<Bls12_381>>) =
-        w3f_ring_proof::index::<_, KZG<Bls12_381>, _>(&pcs_params, &ring_piop_params, keys_for_index);
-
-    let transcript = RingArkTranscript::new(SUITE_ID);
-    let ring_verifier = RingVerifier::init(verifier_key, ring_piop_params, transcript);
-
-    Ok(ring_verifier.verify(proof, key_commitment))
-}
-
-pub fn compute_ring_verifier_key(srs: &[u8], ring_keys: &[u8]) -> Result<Vec<u8>, CoreError> {
-    let mut pcs_params = deserialize_srs(srs)?;
-
-    let ring_size = ring_keys.len() / KEY_SIZE;
-    let piop_domain_size = piop_domain_size_from_ring_size(ring_size);
-    let pcs_domain_size = pcs_domain_size_from_ring_size(ring_size);
-
-    truncate_pcs_params(
-        &mut pcs_params,
-        ring_size,
-        format!(
-            "SRS too small: need powers_in_g1.len() >= {} and powers_in_g2.len() >= 2",
-            pcs_domain_size
-        ),
-    )?;
-
-    let ring_keys = deserialize_ring_keys(ring_keys);
-    let ring_piop_params = ring_piop_params(piop_domain_size);
-    let keys_for_index = keys_for_index(&ring_keys, piop_domain_size);
-
-    let (_prover_key, verifier_key): (_, RingVerifierKey<Fq, KZG<Bls12_381>>) =
-        w3f_ring_proof::index::<_, KZG<Bls12_381>, _>(&pcs_params, &ring_piop_params, keys_for_index);
-
-    let mut out = Vec::new();
-    verifier_key
-        .serialize_compressed(&mut out)
-        .map_err(|e| CoreError::new(format!("Failed to serialize VerifierKey: {:?}", e)))?;
-    Ok(out)
-}
-
-pub fn verify_ring_vrf_with_key(
-    vk: &[u8],
-    proof: &[u8],
-    key_commitment: &[u8],
-    ring_size: u32,
-) -> Result<bool, CoreError> {
-    let verifier_key: RingVerifierKey<Fq, KZG<Bls12_381>> =
-        RingVerifierKey::deserialize_compressed(vk)
-            .map_err(|e| CoreError::new(format!("Failed to deserialize VerifierKey: {:?}", e)))?;
-
-    let proof: W3fRingProof<Fq, KZG<Bls12_381>> = W3fRingProof::deserialize_compressed(proof)
-        .map_err(|e| CoreError::new(format!("Failed to deserialize proof: {:?}", e)))?;
-
-    let key_commitment = EdwardsAffine::deserialize_compressed(key_commitment)
-        .map_err(|e| CoreError::new(format!("Failed to deserialize key commitment: {:?}", e)))?;
-
-    let piop_domain_size = piop_domain_size_from_ring_size(ring_size as usize);
-    let ring_piop_params = ring_piop_params(piop_domain_size);
-
-    let transcript = RingArkTranscript::new(SUITE_ID);
-    let ring_verifier = RingVerifier::init(verifier_key, ring_piop_params, transcript);
-    Ok(ring_verifier.verify(proof, key_commitment))
+    let (output, proof) = split_signature(signature)?;
+    let setup = load_setup(srs, parse_ring_count(ring_keys)?)?;
+    let pks = parse_ring_keys(ring_keys)?;
+    let verifier_key = setup
+        .verifier_key(&pks)
+        .map_err(|e| CoreError::new(format!("Failed to build verifier key: {e:?}")))?;
+    let verifier = setup.ring_verifier(verifier_key);
+    let input = Input::new(input_data).ok_or_else(|| CoreError::new("Failed to hash input"))?;
+    let io = VrfIo { input, output };
+    Ok(<Public as ark_vrf_latest::ring::Verifier<BandersnatchSha512Ell2>>::verify(
+        io, aux_data, &proof, &verifier,
+    )
+    .is_ok())
 }
 
 pub fn batch_verify_ring_vrf(
-    vk: &[u8],
-    ring_size: u32,
-    items: &[RingBatchItemBytes],
+    srs: &[u8],
+    ring_keys: &[u8],
+    entries: &[(Vec<u8>, Vec<u8>, Vec<u8>)],
 ) -> Result<bool, CoreError> {
-    use crate::batch::vendored::piop::params::PiopParams as VendoredPiopParams;
-    use crate::batch::vendored::piop::VerifierKey as VendoredVerifierKey;
-    use crate::batch::vendored::ring_verifier::RingVerifier as VendoredRingVerifier;
-    use crate::batch::vendored::ArkTranscript as VendoredArkTranscript;
-    use crate::batch::vendored::RingProof as VendoredRingProof;
-    use ark_ff::One;
-    use w3f_pcs::pcs::RawVerifierKey;
-    use w3f_ring_proof::Domain;
-
-    if items.is_empty() {
+    if entries.is_empty() {
         return Ok(true);
     }
+    let setup = load_setup(srs, parse_ring_count(ring_keys)?)?;
+    let pks = parse_ring_keys(ring_keys)?;
+    let verifier_key = setup
+        .verifier_key(&pks)
+        .map_err(|e| CoreError::new(format!("Failed to build verifier key: {e:?}")))?;
+    let verifier = setup.ring_verifier(verifier_key);
 
-    let verifier_key: VendoredVerifierKey<Fq, KZG<Bls12_381>> =
-        VendoredVerifierKey::deserialize_compressed(vk)
-            .map_err(|e| CoreError::new(format!("Failed to deserialize VerifierKey: {:?}", e)))?;
-    let kzg_vk = verifier_key.pcs_raw_vk.prepare();
-
-    let piop_domain_size = piop_domain_size_from_ring_size(ring_size as usize);
-    let domain = Domain::new(piop_domain_size, true);
-    let ring_piop_params: VendoredPiopParams<Fq, _> = VendoredPiopParams::setup(
-        domain,
-        bandersnatch_blinding_base(),
-        bandersnatch_accumulator_base(),
-        bandersnatch_padding(),
-    );
-    let transcript = VendoredArkTranscript::new(SUITE_ID);
-    let ring_verifier = VendoredRingVerifier::init(verifier_key, ring_piop_params, transcript);
-
-    let mut all_openings = Vec::with_capacity(items.len() * 2);
-    for item in items {
-        let proof: VendoredRingProof<Fq, KZG<Bls12_381>> =
-            VendoredRingProof::deserialize_compressed(&mut &item.proof_bytes[..])
-                .map_err(|e| CoreError::new(format!("Failed to deserialize proof: {:?}", e)))?;
-        let kc = EdwardsAffine::deserialize_compressed(&mut &item.key_commitment_bytes[..])
-            .map_err(|e| CoreError::new(format!("Failed to deserialize key commitment: {:?}", e)))?;
-        let [op0, op1] = ring_verifier.openings_for(proof, kc);
-        all_openings.push(op0);
-        all_openings.push(op1);
+    for (input_data, aux_data, signature) in entries {
+        let (output, proof) = split_signature(signature)?;
+        let input = Input::new(input_data).ok_or_else(|| CoreError::new("Failed to hash input"))?;
+        let io = VrfIo { input, output };
+        if <Public as ark_vrf_latest::ring::Verifier<BandersnatchSha512Ell2>>::verify(
+            io, aux_data, &proof, &verifier,
+        )
+        .is_err()
+        {
+            return Ok(false);
+        }
     }
-
-    let mut t = ark_transcript::Transcript::new_labeled(b"pbnjam_ring_batch_v1".as_slice());
-    for op in &all_openings {
-        t.append(&op.c);
-        t.append(&op.x);
-        t.append(&op.y);
-        t.append(&op.proof);
-    }
-    let mut reader = t.challenge(b"coeffs".as_slice());
-    let coeffs: Vec<Fq> = (0..all_openings.len())
-        .map(|i| {
-            if i == 0 {
-                Fq::one()
-            } else {
-                reader.read_reduce::<Fq>()
-            }
-        })
-        .collect();
-
-    let acc = KZG::<Bls12_381>::accumulate(all_openings, &coeffs, &kzg_vk);
-    Ok(KZG::<Bls12_381>::verify_accumulated(acc, &kzg_vk))
+    Ok(true)
 }

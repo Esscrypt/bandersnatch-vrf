@@ -3,11 +3,12 @@ import { hexToBytes } from 'viem'
 import { type RingBackend, unwrapSyncBackendResult } from '../backends.ts'
 import { BANDERSNATCH_VRF_CONFIG } from '../config/bandersnatch-vrf-config.ts'
 import { PedersenVRFProver } from './pedersen.ts'
-import type { RingVRFInput, RingVRFResult } from './ring-kzg.ts'
+import type { RingVRFInput, RingVRFRawResult, RingVRFResult } from './ring-kzg.ts'
 import {
   getRustComputeRingCommitment,
-  getRustComputeRingCommitmentV35,
-  getRustProveRingProof,
+  getRustComputeRingCommitmentLegacy,
+  getRustProveRingProofLegacy,
+  getRustProveRingVrf,
 } from './rust-ring-proof-wrapper.ts'
 
 const RUST_REQUIRED_MSG =
@@ -20,7 +21,7 @@ function replaceNullKeyWithPadding(keyBytes: Uint8Array): Uint8Array {
   return keyBytes
 }
 
-export class RingVRFProverW3F {
+export class RingVRFProverLegacy {
   private readonly srsBytes: Uint8Array | null
   private readonly backend: RingBackend | null
 
@@ -58,7 +59,7 @@ export class RingVRFProverW3F {
       ringKeysBytes.set(key, i * 32)
     }
 
-    const rustCompute = getRustComputeRingCommitment()
+    const rustCompute = getRustComputeRingCommitmentLegacy()
     if (!rustCompute) {
       throw new Error(RUST_REQUIRED_MSG)
     }
@@ -66,13 +67,13 @@ export class RingVRFProverW3F {
     try {
       ringCommitment = rustCompute(this.srsBytes, ringKeysBytes)
     } catch (error) {
-      console.error('[RingVRFProverW3F] Failed to compute ring commitment', {
+      console.error('[RingVRFProverLegacy] Failed to compute ring commitment', {
         error: error instanceof Error ? error.message : String(error),
       })
       throw error
     }
 
-    const rustProve = getRustProveRingProof()
+    const rustProve = getRustProveRingProofLegacy()
     if (!rustProve) {
       throw new Error(RUST_REQUIRED_MSG)
     }
@@ -86,7 +87,7 @@ export class RingVRFProverW3F {
         input.proverIndex,
       )
     } catch (error) {
-      console.error('[RingVRFProverW3F] Failed to generate ring proof', {
+      console.error('[RingVRFProverLegacy] Failed to generate ring proof', {
         error: error instanceof Error ? error.message : String(error),
       })
       throw error
@@ -103,7 +104,30 @@ export class RingVRFProverW3F {
     }
   }
 
-  computeRingCommitment(ringKeys: Uint8Array[]): Uint8Array {
+  proveRaw(secretKey: Uint8Array, input: RingVRFInput): RingVRFRawResult {
+    if (!this.srsBytes) {
+      throw new Error('Ring VRF proving (v0.8.1) requires the SRS file')
+    }
+    const prove = getRustProveRingVrf()
+    if (!prove) {
+      throw new Error(RUST_REQUIRED_MSG)
+    }
+    const ringKeysBytes = new Uint8Array(input.ringKeys.length * 32)
+    for (let i = 0; i < input.ringKeys.length; i++) {
+      ringKeysBytes.set(input.ringKeys[i]!, i * 32)
+    }
+    const signature = prove(
+      this.srsBytes,
+      ringKeysBytes,
+      secretKey,
+      input.input,
+      input.auxData ?? new Uint8Array(0),
+      input.proverIndex,
+    )
+    return { signature, output: signature.slice(0, 32) }
+  }
+
+  computeRingCommitmentLegacy(ringKeys: Uint8Array[]): Uint8Array {
     const ringKeysBytes = new Uint8Array(ringKeys.length * 32)
     for (let i = 0; i < ringKeys.length; i++) {
       const key = replaceNullKeyWithPadding(ringKeys[i])
@@ -121,14 +145,14 @@ export class RingVRFProverW3F {
       throw new Error('Ring VRF proving is unavailable on this runtime')
     }
 
-    const rustCompute = getRustComputeRingCommitment()
+    const rustCompute = getRustComputeRingCommitmentLegacy()
     if (!rustCompute) {
       throw new Error(RUST_REQUIRED_MSG)
     }
     return rustCompute(this.srsBytes, ringKeysBytes)
   }
 
-  computeRingCommitmentV35(ringKeys: Uint8Array[], capacity = 0): Uint8Array {
+  computeRingCommitment(ringKeys: Uint8Array[], capacity = 0): Uint8Array {
     if (!this.srsBytes) {
       throw new Error('Ring VRF commitment (v0.8.1) requires the SRS file')
     }
@@ -136,7 +160,7 @@ export class RingVRFProverW3F {
     for (let i = 0; i < ringKeys.length; i++) {
       ringKeysBytes.set(ringKeys[i], i * 32)
     }
-    const rustCompute = getRustComputeRingCommitmentV35()
+    const rustCompute = getRustComputeRingCommitment()
     if (!rustCompute) {
       throw new Error(RUST_REQUIRED_MSG)
     }

@@ -4,16 +4,16 @@ pub mod vrf;
 
 use napi::bindgen_prelude::*;
 use napi_derive::napi;
-use pbnjam_ring_proof_core::RingBatchItemBytes;
+use pbnjam_ring_proof_core::ring_legacy::RingBatchItemBytes;
 
 #[napi]
-pub fn prove_ring_proof(
+pub fn prove_ring_proof_legacy(
     srs_bytes: Buffer,
     ring_keys_bytes: Buffer,
     blinding_factor_bytes: Buffer,
     prover_index: u32,
 ) -> Result<Buffer> {
-    pbnjam_ring_proof_core::prove_ring_proof(
+    pbnjam_ring_proof_core::ring_legacy::prove_ring_proof(
         srs_bytes.as_ref(),
         ring_keys_bytes.as_ref(),
         blinding_factor_bytes.as_ref(),
@@ -24,20 +24,23 @@ pub fn prove_ring_proof(
 }
 
 #[napi]
-pub fn compute_ring_commitment(srs_bytes: Buffer, ring_keys_bytes: Buffer) -> Result<Buffer> {
-    pbnjam_ring_proof_core::compute_ring_commitment(srs_bytes.as_ref(), ring_keys_bytes.as_ref())
-        .map(Buffer::from)
-        .map_err(|e| Error::from_reason(e.to_string()))
+pub fn compute_ring_commitment_legacy(srs_bytes: Buffer, ring_keys_bytes: Buffer) -> Result<Buffer> {
+    pbnjam_ring_proof_core::ring_legacy::compute_ring_commitment(
+        srs_bytes.as_ref(),
+        ring_keys_bytes.as_ref(),
+    )
+    .map(Buffer::from)
+    .map_err(|e| Error::from_reason(e.to_string()))
 }
 
 #[napi]
-pub fn verify_ring_vrf(
+pub fn verify_ring_vrf_legacy(
     srs_bytes: Buffer,
     proof_bytes: Buffer,
     ring_keys_bytes: Buffer,
     key_commitment_bytes: Buffer,
 ) -> Result<bool> {
-    pbnjam_ring_proof_core::verify_ring_vrf(
+    pbnjam_ring_proof_core::ring_legacy::verify_ring_vrf(
         srs_bytes.as_ref(),
         proof_bytes.as_ref(),
         ring_keys_bytes.as_ref(),
@@ -47,23 +50,26 @@ pub fn verify_ring_vrf(
 }
 
 #[napi]
-pub fn compute_ring_verifier_key(
+pub fn compute_ring_verifier_key_legacy(
     srs_bytes: Buffer,
     ring_keys_bytes: Buffer,
 ) -> Result<Buffer> {
-    pbnjam_ring_proof_core::compute_ring_verifier_key(srs_bytes.as_ref(), ring_keys_bytes.as_ref())
-        .map(Buffer::from)
-        .map_err(|e| Error::from_reason(e.to_string()))
+    pbnjam_ring_proof_core::ring_legacy::compute_ring_verifier_key(
+        srs_bytes.as_ref(),
+        ring_keys_bytes.as_ref(),
+    )
+    .map(Buffer::from)
+    .map_err(|e| Error::from_reason(e.to_string()))
 }
 
 #[napi]
-pub fn verify_ring_vrf_with_key(
+pub fn verify_ring_vrf_with_key_legacy(
     vk_bytes: Buffer,
     proof_bytes: Buffer,
     key_commitment_bytes: Buffer,
     ring_size: u32,
 ) -> Result<bool> {
-    pbnjam_ring_proof_core::verify_ring_vrf_with_key(
+    pbnjam_ring_proof_core::ring_legacy::verify_ring_vrf_with_key(
         vk_bytes.as_ref(),
         proof_bytes.as_ref(),
         key_commitment_bytes.as_ref(),
@@ -79,7 +85,7 @@ pub struct RingBatchItem {
 }
 
 #[napi]
-pub fn batch_verify_ring_vrf(
+pub fn batch_verify_ring_vrf_legacy(
     vk_bytes: Buffer,
     ring_size: u32,
     items: Vec<RingBatchItem>,
@@ -91,17 +97,38 @@ pub fn batch_verify_ring_vrf(
             key_commitment_bytes: item.key_commitment_bytes.to_vec(),
         })
         .collect();
-    pbnjam_ring_proof_core::batch_verify_ring_vrf(vk_bytes.as_ref(), ring_size, &items)
+    pbnjam_ring_proof_core::ring_legacy::batch_verify_ring_vrf(vk_bytes.as_ref(), ring_size, &items)
         .map_err(|e| Error::from_reason(e.to_string()))
 }
 
 #[napi]
-pub fn compute_ring_commitment_v35(
+pub fn prove_ring_vrf(
+    srs_bytes: Buffer,
+    ring_keys_bytes: Buffer,
+    secret_key_bytes: Buffer,
+    input_bytes: Buffer,
+    aux_data: Buffer,
+    prover_index: u32,
+) -> Result<Buffer> {
+    pbnjam_ring_proof_core::prove_ring_vrf(
+        srs_bytes.as_ref(),
+        ring_keys_bytes.as_ref(),
+        secret_key_bytes.as_ref(),
+        input_bytes.as_ref(),
+        aux_data.as_ref(),
+        prover_index,
+    )
+    .map(Buffer::from)
+    .map_err(|e| Error::from_reason(e.to_string()))
+}
+
+#[napi]
+pub fn compute_ring_commitment(
     srs_bytes: Buffer,
     ring_keys_bytes: Buffer,
     capacity: u32,
 ) -> Result<Buffer> {
-    pbnjam_ring_proof_core::compute_ring_commitment_v35(
+    pbnjam_ring_proof_core::compute_ring_commitment(
         srs_bytes.as_ref(),
         ring_keys_bytes.as_ref(),
         capacity,
@@ -111,14 +138,14 @@ pub fn compute_ring_commitment_v35(
 }
 
 #[napi]
-pub fn verify_ring_vrf_v35(
+pub fn verify_ring_vrf(
     srs_bytes: Buffer,
     ring_keys_bytes: Buffer,
     input_bytes: Buffer,
     aux_data: Buffer,
     signature_bytes: Buffer,
 ) -> Result<bool> {
-    pbnjam_ring_proof_core::verify_ring_vrf_v35(
+    pbnjam_ring_proof_core::verify_ring_vrf(
         srs_bytes.as_ref(),
         ring_keys_bytes.as_ref(),
         input_bytes.as_ref(),
@@ -129,10 +156,8 @@ pub fn verify_ring_vrf_v35(
 }
 
 #[napi]
-pub fn ring_vrf_output_hash_v35(signature_bytes: Buffer) -> Result<Buffer> {
-    pbnjam_ring_proof_core::ring_vrf_output_hash_v35(signature_bytes.as_ref())
+pub fn ring_vrf_output_hash(signature_bytes: Buffer) -> Result<Buffer> {
+    pbnjam_ring_proof_core::ring_vrf_output_hash(signature_bytes.as_ref())
         .map(Buffer::from)
         .map_err(|e| Error::from_reason(e.to_string()))
 }
-
-

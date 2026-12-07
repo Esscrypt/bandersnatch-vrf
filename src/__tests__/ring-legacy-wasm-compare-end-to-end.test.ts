@@ -2,8 +2,8 @@ import { describe, expect, test, beforeAll } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { bytesToHex, hexToBytes, type Hex } from 'viem'
-import { RingVRFProverW3F } from '../prover/ring-kzg-w3f.ts'
-import { RingVRFVerifierW3F } from '../verifier/ring-w3f.ts'
+import { RingVRFProverLegacy } from '../prover/ring-kzg-legacy.ts'
+import { RingVRFVerifierLegacy } from '../verifier/ring-legacy.ts'
 import { PedersenVRFProver } from '../prover/pedersen.ts'
 import { getBanderoutFromGamma, getCommitmentFromGamma } from '../utils/gamma.ts'
 import { DEFAULT_JAM_VERSION } from '@pbnjam/types'
@@ -124,18 +124,18 @@ function timeMs(fn: () => void): number {
 }
 
 describe('Ring VRF End-to-End Tests (WASM)', () => {
-  let ringProver: RingVRFProverW3F
-  let ringVerifier: RingVRFVerifierW3F
+  let ringProver: RingVRFProverLegacy
+  let ringVerifier: RingVRFVerifierLegacy
   let srsBytes: Uint8Array
   let srsFilePath: string
 
   beforeAll(async () => {
     srsFilePath = path.join(__dirname, 'test-data/srs/zcash-srs-2-11-uncompressed.bin')
     srsBytes = readFileSync(srsFilePath)
-    ringProver = new RingVRFProverW3F(srsFilePath)
+    ringProver = new RingVRFProverLegacy(srsFilePath)
     await ringProver.init()
 
-    ringVerifier = new RingVRFVerifierW3F(srsFilePath)
+    ringVerifier = new RingVRFVerifierLegacy(srsFilePath)
     await ringVerifier.init()
   })
 
@@ -148,7 +148,7 @@ describe('Ring VRF End-to-End Tests (WASM)', () => {
         
         
         try {
-          let proofResult!: Awaited<ReturnType<RingVRFProverW3F['prove']>>
+          let proofResult!: Awaited<ReturnType<RingVRFProverLegacy['prove']>>
           const proveMs = timeMs(() => {
             proofResult = ringProver.prove(secretKey, ringInput)
           })
@@ -231,7 +231,7 @@ describe('Ring VRF End-to-End Tests (WASM)', () => {
             expect(actualProofS).toBe(vector.proof_s)
             expect(actualProofSb).toBe(vector.proof_sb)
           
-          const computedRingCommitment = ringProver.computeRingCommitment(ringInput.ringKeys)
+          const computedRingCommitment = ringProver.computeRingCommitmentLegacy(ringInput.ringKeys)
           const expectedRingCommitment = hexToBytes(`0x${vector.ring_pks_com}`)
           
           console.log(`\n--- Ring Commitment (FixedColumnsCommitted) ---`)

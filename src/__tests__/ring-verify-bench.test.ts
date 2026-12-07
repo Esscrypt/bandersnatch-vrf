@@ -64,7 +64,7 @@ describe('ring verify benchmark', () => {
     const ringProof = hexToBytes(v.ring_proof)
     const keyCommitment = hexToBytes(v.proof_pk_com)
 
-    const legacyOk = native.verifyRingVrf(srs, ringProof, vectorRing, keyCommitment)
+    const legacyOk = native.verifyRingVrfLegacy(srs, ringProof, vectorRing, keyCommitment)
     expect(legacyOk).toBe(true)
 
     const SIZES = [6, baseKeys.length, 256, 1023]
@@ -80,24 +80,24 @@ describe('ring verify benchmark', () => {
       const row: Record<string, unknown> = { ring_size: n }
 
       row.per_ticket_index = timeIt(() => {
-        native.computeRingCommitment(srs, ring)
+        native.computeRingCommitmentLegacy(srs, ring)
       }, ITERS)
 
       if (n === baseKeys.length) {
         row.legacy_verify = timeIt(() => {
-          native.verifyRingVrf(srs, ringProof, vectorRing, keyCommitment)
+          native.verifyRingVrfLegacy(srs, ringProof, vectorRing, keyCommitment)
         }, ITERS)
       }
 
-      if (typeof native.computeRingVerifierKey === 'function' && typeof native.verifyRingVrfWithKey === 'function') {
+      if (typeof native.computeRingVerifierKeyLegacy === 'function' && typeof native.verifyRingVrfWithKeyLegacy === 'function') {
         row.compute_vk = timeIt(() => {
-          native.computeRingVerifierKey(srs, ring)
+          native.computeRingVerifierKeyLegacy(srs, ring)
         }, ITERS)
 
         if (n === baseKeys.length) {
-          const vk = native.computeRingVerifierKey(srs, vectorRing)
+          const vk = native.computeRingVerifierKeyLegacy(srs, vectorRing)
           row.cachedvk_verify = timeIt(() => {
-            native.verifyRingVrfWithKey(vk, ringProof, keyCommitment, baseKeys.length)
+            native.verifyRingVrfWithKeyLegacy(vk, ringProof, keyCommitment, baseKeys.length)
           }, ITERS)
         }
       }
@@ -108,14 +108,14 @@ describe('ring verify benchmark', () => {
     }
 
     if (
-      typeof native.batchVerifyRingVrf === 'function' &&
-      typeof native.computeRingVerifierKey === 'function' &&
-      typeof native.verifyRingVrfWithKey === 'function' &&
+      typeof native.batchVerifyRingVrfLegacy === 'function' &&
+      typeof native.computeRingVerifierKeyLegacy === 'function' &&
+      typeof native.verifyRingVrfWithKeyLegacy === 'function' &&
       sharedVectors.length >= 2
     ) {
       const ringKeys = hexToBytes(sharedRingHex)
       const ringSz = ringKeys.length / 32
-      const vk = native.computeRingVerifierKey(srs, ringKeys)
+      const vk = native.computeRingVerifierKeyLegacy(srs, ringKeys)
       const base = sharedVectors.map((e: { ring_proof: string; proof_pk_com: string }) => ({
         proofBytes: Buffer.from(hexToBytes(e.ring_proof)),
         keyCommitmentBytes: Buffer.from(hexToBytes(e.proof_pk_com)),
@@ -125,10 +125,10 @@ describe('ring verify benchmark', () => {
         const items = Array.from({ length: N }, (_, i) => base[i % base.length])
         const perProof = timeIt(() => {
           for (const it of items)
-            native.verifyRingVrfWithKey(vk, it.proofBytes, it.keyCommitmentBytes, ringSz)
+            native.verifyRingVrfWithKeyLegacy(vk, it.proofBytes, it.keyCommitmentBytes, ringSz)
         }, ITERS)
         const batched = timeIt(() => {
-          native.batchVerifyRingVrf(vk, ringSz, items)
+          native.batchVerifyRingVrfLegacy(vk, ringSz, items)
         }, ITERS)
         batchRows[`N${N}`] = {
           per_proof_cachedvk: perProof,

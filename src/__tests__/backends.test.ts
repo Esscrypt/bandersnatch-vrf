@@ -65,9 +65,9 @@ describe('WASM is not imported at module evaluation', () => {
   test('W3F verifier modules do not load ark_vrf_wasm at import time', async () => {
     const readSpy = spyOn(fs, 'readFileSync')
     try {
-      const ringMod = await import('../verifier/ring-w3f.ts')
+      const ringMod = await import('../verifier/ring-legacy.ts')
       const ietfMod = await import('../verifier/ietf-w3f.ts')
-      expect(ringMod.RingVRFVerifierW3F).toBeDefined()
+      expect(ringMod.RingVRFVerifierLegacy).toBeDefined()
       expect(ietfMod.IETFVRFVerifierW3F).toBeDefined()
       const wasmReads = readSpy.mock.calls.filter((call) =>
         String(call[0]).includes('ark_vrf_wasm'),
@@ -79,11 +79,11 @@ describe('WASM is not imported at module evaluation', () => {
   })
 })
 
-describe('RingVRFVerifierW3F backend seam', () => {
+describe('RingVRFVerifierLegacy backend seam', () => {
   test('injected backend is used for verify via one-item batchVerify', async () => {
-    const { RingVRFVerifierW3F } = await import('../verifier/ring-w3f.ts')
+    const { RingVRFVerifierLegacy } = await import('../verifier/ring-legacy.ts')
     const backend = stubRingBackend()
-    const verifier = new RingVRFVerifierW3F({ backend })
+    const verifier = new RingVRFVerifierLegacy({ backend })
     const bundle = makePedersenBundle()
 
     const ok = verifier.verify(
@@ -103,11 +103,11 @@ describe('RingVRFVerifierW3F backend seam', () => {
   })
 
   test('backend constructor does not read the SRS file', async () => {
-    const { RingVRFVerifierW3F } = await import('../verifier/ring-w3f.ts')
+    const { RingVRFVerifierLegacy } = await import('../verifier/ring-legacy.ts')
     const readSpy = spyOn(fs, 'readFileSync')
     try {
       const backend = stubRingBackend()
-      new RingVRFVerifierW3F({ backend })
+      new RingVRFVerifierLegacy({ backend })
       expect(readSpy).not.toHaveBeenCalled()
     } finally {
       readSpy.mockRestore()
@@ -115,9 +115,9 @@ describe('RingVRFVerifierW3F backend seam', () => {
   })
 
   test('784-byte ring proof is rejected before the backend runs', async () => {
-    const { RingVRFVerifierW3F } = await import('../verifier/ring-w3f.ts')
+    const { RingVRFVerifierLegacy } = await import('../verifier/ring-legacy.ts')
     const backend = stubRingBackend()
-    const verifier = new RingVRFVerifierW3F({ backend })
+    const verifier = new RingVRFVerifierLegacy({ backend })
     const bundle = makePedersenBundle()
     bundle.result.proof.ringProof = new Uint8Array(784)
 
@@ -135,11 +135,11 @@ describe('RingVRFVerifierW3F backend seam', () => {
   })
 })
 
-describe('RingVRFProverW3F backend seam', () => {
+describe('RingVRFProverLegacy backend seam', () => {
   test('prove throws on the backend path', async () => {
-    const { RingVRFProverW3F } = await import('../prover/ring-kzg-w3f.ts')
+    const { RingVRFProverLegacy } = await import('../prover/ring-kzg-legacy.ts')
     const backend = stubRingBackend()
-    const prover = new RingVRFProverW3F({ backend })
+    const prover = new RingVRFProverLegacy({ backend })
     const bundle = makePedersenBundle()
 
     expect(() => prover.prove(SECRET_KEY, bundle.ringInput)).toThrow(
@@ -148,18 +148,18 @@ describe('RingVRFProverW3F backend seam', () => {
   })
 
   test('backend constructor does not read the SRS file', async () => {
-    const { RingVRFProverW3F } = await import('../prover/ring-kzg-w3f.ts')
+    const { RingVRFProverLegacy } = await import('../prover/ring-kzg-legacy.ts')
     const readSpy = spyOn(fs, 'readFileSync')
     try {
-      new RingVRFProverW3F({ backend: stubRingBackend() })
+      new RingVRFProverLegacy({ backend: stubRingBackend() })
       expect(readSpy).not.toHaveBeenCalled()
     } finally {
       readSpy.mockRestore()
     }
   })
 
-  test('computeRingCommitment uses backend.prepare and does not read SRS', async () => {
-    const { RingVRFProverW3F } = await import('../prover/ring-kzg-w3f.ts')
+  test('computeRingCommitmentLegacy uses backend.prepare and does not read SRS', async () => {
+    const { RingVRFProverLegacy } = await import('../prover/ring-kzg-legacy.ts')
     const commitment = new Uint8Array(144)
     commitment[0] = 0xab
     const prepare = mock(() => ({
@@ -167,11 +167,11 @@ describe('RingVRFProverW3F backend seam', () => {
       ring: { id: 9 as const },
     }))
     const backend = stubRingBackend({ prepare })
-    const prover = new RingVRFProverW3F({ backend })
+    const prover = new RingVRFProverLegacy({ backend })
     const ringKeys = [new Uint8Array(32), new Uint8Array(32)]
     const readSpy = spyOn(fs, 'readFileSync')
     try {
-      const result = prover.computeRingCommitment(ringKeys)
+      const result = prover.computeRingCommitmentLegacy(ringKeys)
       expect(result).toBe(commitment)
       expect(prepare).toHaveBeenCalledTimes(1)
       expect(prepare.mock.calls[0][0]).toBeInstanceOf(Uint8Array)

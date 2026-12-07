@@ -3,44 +3,55 @@ import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 
 export interface RingProofNativeBinding {
-  proveRingProof: (
+  proveRingProofLegacy?: (
     srsBytes: Buffer,
     ringKeysBytes: Buffer,
     blindingFactorBytes: Buffer,
     proverIndex: number,
   ) => Buffer
-  computeRingCommitment: (srsBytes: Buffer, ringKeysBytes: Buffer) => Buffer
-  verifyRingVrf: (
+  computeRingCommitmentLegacy?: (srsBytes: Buffer, ringKeysBytes: Buffer) => Buffer
+  verifyRingVrfLegacy?: (
     srsBytes: Buffer,
     proofBytes: Buffer,
     ringKeysBytes: Buffer,
     keyCommitmentBytes: Buffer,
   ) => boolean
-  computeRingVerifierKey?: (srsBytes: Buffer, ringKeysBytes: Buffer) => Buffer
-  verifyRingVrfWithKey?: (
+  computeRingVerifierKeyLegacy?: (
+    srsBytes: Buffer,
+    ringKeysBytes: Buffer,
+  ) => Buffer
+  verifyRingVrfWithKeyLegacy?: (
     vkBytes: Buffer,
     proofBytes: Buffer,
     keyCommitmentBytes: Buffer,
     ringSize: number,
   ) => boolean
-  batchVerifyRingVrf?: (
+  batchVerifyRingVrfLegacy?: (
     vkBytes: Buffer,
     ringSize: number,
     items: Array<{ proofBytes: Buffer; keyCommitmentBytes: Buffer }>,
   ) => boolean
-  computeRingCommitmentV35?: (
+  proveRingVrf?: (
+    srsBytes: Buffer,
+    ringKeysBytes: Buffer,
+    secretKeyBytes: Buffer,
+    inputBytes: Buffer,
+    auxData: Buffer,
+    proverIndex: number,
+  ) => Buffer
+  computeRingCommitment?: (
     srsBytes: Buffer,
     ringKeysBytes: Buffer,
     capacity: number,
   ) => Buffer
-  verifyRingVrfV35?: (
+  verifyRingVrf?: (
     srsBytes: Buffer,
     ringKeysBytes: Buffer,
     inputBytes: Buffer,
     auxData: Buffer,
     signatureBytes: Buffer,
   ) => boolean
-  ringVrfOutputHashV35?: (signatureBytes: Buffer) => Buffer
+  ringVrfOutputHash?: (signatureBytes: Buffer) => Buffer
   proveIetfVrf?: (
     secretKeyBytes: Buffer,
     inputBytes: Buffer,

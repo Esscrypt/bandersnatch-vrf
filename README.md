@@ -72,7 +72,7 @@ Pass the resolved path to the `RingVRFProver*` and `RingVRFVerifier*` constructo
 | Backend | Classes | When to use |
 |---------|---------|--------------|
 | **WASM** | `RingVRFProverWasm`, `RingVRFVerifierWasm` | Any environment; no native build. |
-| **W3F** | `RingVRFProverW3F`, `RingVRFVerifierW3F` | Higher throughput; requires `bun run build:native` (Rust). |
+| **W3F** | `RingVRFProverLegacy`, `RingVRFVerifierLegacy` | Higher throughput; requires `bun run build:native` (Rust). |
 | **Pure TypeScript** | `RingVRFProver`, `RingVRFVerifier` | No Rust/WASM; tests and tooling; slowest. |
 
 For a **prover/verifier time comparison and analysis** of all three options, see [RING_VRF_PROVER_VERIFIER_ANALYSIS.md](docs/RING_VRF_PROVER_VERIFIER_ANALYSIS.md).
@@ -83,7 +83,7 @@ All three backends (Pure TypeScript, WASM, and W3F) use the same SRS and produce
 
 ```ts
 import path from 'node:path'
-import { RingVRFProverW3F, RingVRFVerifierW3F } from '@pbnjam/bandersnatch-vrf'
+import { RingVRFProverLegacy, RingVRFVerifierLegacy } from '@pbnjam/bandersnatch-vrf'
 import { hexToBytes } from 'viem'
 
 const srsFilePath = path.join(
@@ -92,9 +92,9 @@ const srsFilePath = path.join(
 )
 
 async function main() {
-  const prover = new RingVRFProverW3F(srsFilePath)
+  const prover = new RingVRFProverLegacy(srsFilePath)
   await prover.init()
-  const verifier = new RingVRFVerifierW3F(srsFilePath)
+  const verifier = new RingVRFVerifierLegacy(srsFilePath)
   await verifier.init()
 
   const secretKey = hexToBytes('0x...')   // 32 bytes
@@ -356,14 +356,14 @@ import {
   PedersenVRFProver,
   RingVRFProver,
   RingVRFProverWasm,
-  RingVRFProverW3F,
+  RingVRFProverLegacy,
 
   // Verifiers
   IETFVRFVerifier,
   PedersenVRFVerifier,
   RingVRFVerifier,
   RingVRFVerifierWasm,
-  RingVRFVerifierW3F,
+  RingVRFVerifierLegacy,
 
   // Crypto helpers
   elligator2HashToCurve,
@@ -390,7 +390,7 @@ import {
 | Pedersen VRF | `PedersenVRFProver` | `PedersenVRFVerifier` | Blinded; no SRS |
 | Ring VRF (Pure TS) | `RingVRFProver` | `RingVRFVerifier` | SRS required; no native/WASM build; slowest |
 | Ring VRF (WASM) | `RingVRFProverWasm` | `RingVRFVerifierWasm` | SRS required; no native build |
-| Ring VRF (W3F) | `RingVRFProverW3F` | `RingVRFVerifierW3F` | SRS required; native Rust; fastest |
+| Ring VRF (W3F) | `RingVRFProverLegacy` | `RingVRFVerifierLegacy` | SRS required; native Rust; fastest |
 
 ### IETF VRF (RFC 9381)
 
@@ -422,8 +422,8 @@ SRS: use the same SRS file for all Ring VRF provers/verifiers, e.g. `test-data/s
 
 Main entry points:
 
-- **Prover**: `new RingVRFProver(srsFilePath)` then `prove(secretKey, input)` (TypeScript/KZG). Or use **W3F** / **WASM** backends: `RingVRFProverW3F`, `RingVRFProverWasm` (see [Simple usage](#simple-usage-w3f-prover-and-verifier) above).
-- **Verifier**: `new RingVRFVerifier(srsFilePath)` then `verify(ringKeys, input, serializedResult, auxData?)`. Or `RingVRFVerifierW3F`, `RingVRFVerifierWasm`.
+- **Prover**: `new RingVRFProver(srsFilePath)` then `prove(secretKey, input)` (TypeScript/KZG). Or use **W3F** / **WASM** backends: `RingVRFProverLegacy`, `RingVRFProverWasm` (see [Simple usage](#simple-usage-w3f-prover-and-verifier) above).
+- **Verifier**: `new RingVRFVerifier(srsFilePath)` then `verify(ringKeys, input, serializedResult, auxData?)`. Or `RingVRFVerifierLegacy`, `RingVRFVerifierWasm`.
 
 Serialization helpers:
 
@@ -433,7 +433,7 @@ Serialization helpers:
 WASM- and W3F-backed variants:
 
 - **WASM**: `RingVRFProverWasm`, `RingVRFVerifierWasm` (ark-vrf WASM; no native build).
-- **W3F**: `RingVRFProverW3F`, `RingVRFVerifierW3F` (native Rust; faster; requires `bun run build:native`).
+- **W3F**: `RingVRFProverLegacy`, `RingVRFVerifierLegacy` (native Rust; faster; requires `bun run build:native`).
 
 ## Crypto utilities
 

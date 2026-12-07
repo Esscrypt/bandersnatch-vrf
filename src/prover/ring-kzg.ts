@@ -251,6 +251,11 @@ export interface RingVRFResult {
   proof: RingVRFProof
 }
 
+export interface RingVRFRawResult {
+  signature: Uint8Array
+  output: Uint8Array
+}
+
 export class RingVRFProver {
   private srsG1Points: Uint8Array[]
   private srsG1: Uint8Array

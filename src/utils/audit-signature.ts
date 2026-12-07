@@ -1,5 +1,7 @@
 import {
   getBanderoutFromGamma,
+  getRustProveThinVrf,
+  getRustVerifyThinVrf,
   IETFVRFProver,
   type IETFVRFVerifier,
   type IETFVRFVerifierWasm,
@@ -11,7 +13,7 @@ import type {
   Safe,
   WorkReport,
 } from '@pbnjam/types'
-import { safeError, safeResult } from '@pbnjam/types'
+import { isJamV081OrLater, safeError, safeResult } from '@pbnjam/types'
 import { encodeWorkReport } from './codec.ts'
 import { blake2bHash, type Hex, hexToBytes, jamShuffle } from './core.ts'
 
@@ -40,6 +42,23 @@ export function generateTranche0AuditSignature(
   context.set(XAUDIT, offset)
   offset += XAUDIT.length
   context.set(blockHeaderVrfOutput, offset)
+
+  if (isJamV081OrLater(jamVersion)) {
+    const proveThin = getRustProveThinVrf()
+    if (!proveThin) {
+      return safeError(
+        new Error('Audit evidence (v0.8.1) requires the native thin VRF backend'),
+      )
+    }
+    const signature = proveThin(validatorSecretKey, context, new Uint8Array(0))
+    return safeResult({
+      signature,
+      banderoutResult: getBanderoutFromGamma(
+        signature.subarray(0, 32),
+        jamVersion,
+      ),
+    })
+  }
 
   const vrfResult = IETFVRFProver.prove(
     validatorSecretKey,
@@ -105,6 +124,23 @@ export function generateTrancheNAuditSignature(
   offset += workReportHashBytes.length
   context.set(trancheBytes, offset)
 
+  if (isJamV081OrLater(jamVersion)) {
+    const proveThin = getRustProveThinVrf()
+    if (!proveThin) {
+      return safeError(
+        new Error('Audit evidence (v0.8.1) requires the native thin VRF backend'),
+      )
+    }
+    const signature = proveThin(validatorSecretKey, context, new Uint8Array(0))
+    return safeResult({
+      signature,
+      banderoutResult: getBanderoutFromGamma(
+        signature.subarray(0, 32),
+        jamVersion,
+      ),
+    })
+  }
+
   const vrfResult = IETFVRFProver.prove(
     validatorSecretKey,
     context,
@@ -124,6 +160,7 @@ export function verifyTranche0AuditSignature(
   signature: Uint8Array,
   blockHeaderVrfOutput: Uint8Array,
   verifier: IETFVRFVerifier | IETFVRFVerifierWasm,
+  jamVersion: JamVersion,
 ): Safe<boolean> {
   if (validatorPublicKey.length !== 32) {
     return safeError(new Error('Validator public key must be 32 bytes'))
@@ -143,6 +180,18 @@ export function verifyTranche0AuditSignature(
   offset += XAUDIT.length
   context.set(blockHeaderVrfOutput, offset)
 
+  if (isJamV081OrLater(jamVersion)) {
+    const verifyThin = getRustVerifyThinVrf()
+    if (!verifyThin) {
+      return safeError(
+        new Error('Audit evidence (v0.8.1) requires the native thin VRF backend'),
+      )
+    }
+    return safeResult(
+      verifyThin(validatorPublicKey, context, signature, new Uint8Array(0)),
+    )
+  }
+
   const isValid = verifier.verify(
     validatorPublicKey,
     context,
@@ -160,6 +209,7 @@ export function verifyTrancheNAuditSignature(
   workReport: WorkReport,
   trancheNumber: number,
   verifier: IETFVRFVerifier | IETFVRFVerifierWasm,
+  jamVersion: JamVersion,
 ): Safe<boolean> {
   if (validatorPublicKey.length !== 32) {
     return safeError(new Error('Validator public key must be 32 bytes'))
@@ -208,6 +258,18 @@ export function verifyTrancheNAuditSignature(
   offset += workReportHashBytes.length
   context.set(trancheBytes, offset)
 
+  if (isJamV081OrLater(jamVersion)) {
+    const verifyThin = getRustVerifyThinVrf()
+    if (!verifyThin) {
+      return safeError(
+        new Error('Audit evidence (v0.8.1) requires the native thin VRF backend'),
+      )
+    }
+    return safeResult(
+      verifyThin(validatorPublicKey, context, signature, new Uint8Array(0)),
+    )
+  }
+
   const isValid = verifier.verify(
     validatorPublicKey,
     context,
@@ -251,6 +313,7 @@ export function verifyAuditSignature(
   blockHeaderVrfOutput: Uint8Array,
   trancheNumber: number,
   verifier: IETFVRFVerifier | IETFVRFVerifierWasm,
+  jamVersion: JamVersion,
   workReport?: WorkReport,
 ): Safe<boolean> {
   if (trancheNumber === 0) {
@@ -259,6 +322,7 @@ export function verifyAuditSignature(
       signature,
       blockHeaderVrfOutput,
       verifier,
+      jamVersion,
     )
   } else {
     if (!workReport) {
@@ -271,6 +335,7 @@ export function verifyAuditSignature(
       workReport,
       trancheNumber,
       verifier,
+      jamVersion,
     )
   }
 }
@@ -280,6 +345,7 @@ export function verifyBandersnatchVRFEvidence(
   announcerBandersnatchPublicKey: Uint8Array,
   workReport: WorkReport,
   verifier: IETFVRFVerifier | IETFVRFVerifierWasm,
+  jamVersion: JamVersion,
 ): Safe<boolean> {
   const blockHeaderVrfOutput = hexToBytes(announcement.headerHash)
 
@@ -289,6 +355,7 @@ export function verifyBandersnatchVRFEvidence(
       announcement.evidence,
       blockHeaderVrfOutput,
       verifier,
+      jamVersion,
     )
   } else {
     return verifyTrancheNAuditSignature(
@@ -298,6 +365,7 @@ export function verifyBandersnatchVRFEvidence(
       workReport,
       announcement.tranche,
       verifier,
+      jamVersion,
     )
   }
 }

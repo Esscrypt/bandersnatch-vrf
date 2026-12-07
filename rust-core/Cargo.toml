@@ -33,4 +33,4 @@ ark-transcript = { version = "0.0.3", default-features = true }
 # submodule path dependency so Docker and CI builds no longer need submodules/ark-vrf.
 ark-vrf = { version = "=0.2.1", default-features = false, features = ["std", "bandersnatch"] }
 
-ark-vrf-v35 = { package = "ark-vrf", version = "=0.5.3", default-features = false, features = ["std", "bandersnatch", "ring"] }
+ark-vrf-latest = { package = "ark-vrf", version = "=0.5.3", default-features = false, features = ["std", "bandersnatch", "ring"] }

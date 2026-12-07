@@ -219,24 +219,24 @@ const auditGen0 = bench('generateTranche0AuditSignature', () => {
   generateTranche0AuditSignature(secretKey, blockHeaderVrfOutput, DEFAULT_JAM_VERSION)
 })
 const auditVerify0 = bench('verifyTranche0AuditSignature (Pure TS)', () => {
-  verifyTranche0AuditSignature(publicKey, audit0GenResult!.signature, blockHeaderVrfOutput, verifierTS)
+  verifyTranche0AuditSignature(publicKey, audit0GenResult!.signature, blockHeaderVrfOutput, verifierTS, DEFAULT_JAM_VERSION)
 })
 let auditVerify0Wasm: ReturnType<typeof bench> | undefined
 if (verifierWasm!) {
   auditVerify0Wasm = bench('verifyTranche0AuditSignature (WASM)', () => {
-    verifyTranche0AuditSignature(publicKey, audit0GenResult!.signature, blockHeaderVrfOutput, verifierWasm)
+    verifyTranche0AuditSignature(publicKey, audit0GenResult!.signature, blockHeaderVrfOutput, verifierWasm, DEFAULT_JAM_VERSION)
   })
 }
 const auditGenN = bench('generateTrancheNAuditSignature', () => {
   generateTrancheNAuditSignature(secretKey, blockHeaderVrfOutput, mockWorkReport, 1n, DEFAULT_JAM_VERSION)
 })
 const auditVerifyN = bench('verifyTrancheNAuditSignature (Pure TS)', () => {
-  verifyTrancheNAuditSignature(publicKey, auditNGenResult!.signature, blockHeaderVrfOutput, mockWorkReport, 1n, verifierTS)
+  verifyTrancheNAuditSignature(publicKey, auditNGenResult!.signature, blockHeaderVrfOutput, mockWorkReport, 1n, verifierTS, DEFAULT_JAM_VERSION)
 })
 let auditVerifyNWasm: ReturnType<typeof bench> | undefined
 if (verifierWasm!) {
   auditVerifyNWasm = bench('verifyTrancheNAuditSignature (WASM)', () => {
-    verifyTrancheNAuditSignature(publicKey, auditNGenResult!.signature, blockHeaderVrfOutput, mockWorkReport, 1n, verifierWasm)
+    verifyTrancheNAuditSignature(publicKey, auditNGenResult!.signature, blockHeaderVrfOutput, mockWorkReport, 1n, verifierWasm, DEFAULT_JAM_VERSION)
   })
 }
 console.log()

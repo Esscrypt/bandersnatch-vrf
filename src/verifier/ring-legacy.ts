@@ -8,7 +8,7 @@ import {
 import { BANDERSNATCH_VRF_CONFIG } from '../config/bandersnatch-vrf-config.ts'
 import { PedersenVRFProver } from '../prover/pedersen.ts'
 import type { RingVRFInput } from '../prover/ring-kzg.ts'
-import { getRustVerifyRingVrfV35 } from '../prover/rust-ring-proof-wrapper.ts'
+import { getRustVerifyRingVrf } from '../prover/rust-ring-proof-wrapper.ts'
 import { PedersenVRFVerifier } from './pedersen.ts'
 
 function replaceNullKeyWithPadding(keyBytes: Uint8Array): Uint8Array {
@@ -37,7 +37,7 @@ function flattenRingKeysRaw(ringKeys: Uint8Array[]): Uint8Array {
 function assertRingProofNotFullStructure(ringProofBytes: Uint8Array): void {
   if (ringProofBytes.length === 784) {
     console.error(
-      '[RingVRFVerifierW3F] ERROR: ringProof is 784 bytes - full structure, not ring proof only',
+      '[RingVRFVerifierLegacy] ERROR: ringProof is 784 bytes - full structure, not ring proof only',
     )
     throw new Error(
       'Invalid ring proof: received full 784-byte structure instead of ring proof portion',
@@ -45,7 +45,7 @@ function assertRingProofNotFullStructure(ringProofBytes: Uint8Array): void {
   }
 }
 
-export class RingVRFVerifierW3F {
+export class RingVRFVerifierLegacy {
   private readonly backend: RingBackend
   private readonly srsBytes: Uint8Array | null
 
@@ -62,7 +62,7 @@ export class RingVRFVerifierW3F {
     const backend = createNapiRingBackend(srsBytes)
     if (!backend) {
       throw new Error(
-        'RingVRFVerifierW3F requires the native ring VRF backend; build packages/bandersnatch-vrf native bindings',
+        'RingVRFVerifierLegacy requires the native ring VRF backend; build packages/bandersnatch-vrf native bindings',
       )
     }
     this.backend = backend
@@ -70,7 +70,7 @@ export class RingVRFVerifierW3F {
 
   async init(): Promise<void> {}
 
-  verifyRawV35(
+  verifyRaw(
     ringKeys: Uint8Array[],
     input: Uint8Array,
     auxData: Uint8Array,
@@ -79,7 +79,7 @@ export class RingVRFVerifierW3F {
     if (!this.srsBytes) {
       throw new Error('Ring VRF verify (v0.8.1) requires the SRS file')
     }
-    const verify = getRustVerifyRingVrfV35()
+    const verify = getRustVerifyRingVrf()
     if (!verify) {
       throw new Error(
         'Ring VRF verify (v0.8.1) requires the native ring VRF backend',
@@ -114,7 +114,7 @@ export class RingVRFVerifierW3F {
       auxData,
     )
     if (!pedersenValid) {
-      console.error('[RingVRFVerifierW3F] Pedersen VRF verification failed')
+      console.error('[RingVRFVerifierLegacy] Pedersen VRF verification failed')
       return false
     }
 
@@ -138,7 +138,7 @@ export class RingVRFVerifierW3F {
         'RingBackend.batchVerify',
       )
     } catch (error) {
-      console.error('[RingVRFVerifierW3F] backend verify failed', {
+      console.error('[RingVRFVerifierLegacy] backend verify failed', {
         error: error instanceof Error ? error.message : String(error),
       })
       return false
@@ -192,7 +192,7 @@ export class RingVRFVerifierW3F {
         'RingBackend.batchVerify',
       )
     } catch (error) {
-      console.error('[RingVRFVerifierW3F] backend batch verify failed', {
+      console.error('[RingVRFVerifierLegacy] backend batch verify failed', {
         error: error instanceof Error ? error.message : String(error),
       })
       return false

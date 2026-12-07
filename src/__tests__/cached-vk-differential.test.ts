@@ -35,9 +35,9 @@ function asReject(fn: () => boolean): boolean {
 describe('cached VerifierKey differential', () => {
   it('verify_ring_vrf_with_key accepts what verify_ring_vrf accepts', () => {
     const { srs, ringKeys, ringSize, proof, kc } = loadFixture()
-    const legacy = native.verifyRingVrf(srs, proof, ringKeys, kc)
-    const vk = native.computeRingVerifierKey(srs, ringKeys)
-    const fast = native.verifyRingVrfWithKey(vk, proof, kc, ringSize)
+    const legacy = native.verifyRingVrfLegacy(srs, proof, ringKeys, kc)
+    const vk = native.computeRingVerifierKeyLegacy(srs, ringKeys)
+    const fast = native.verifyRingVrfWithKeyLegacy(vk, proof, kc, ringSize)
     expect(legacy).toBe(true)
     expect(fast).toBe(true)
   })
@@ -46,9 +46,9 @@ describe('cached VerifierKey differential', () => {
     const { srs, ringKeys, ringSize, proof, kc } = loadFixture()
     const bad = new Uint8Array(proof)
     bad[10] ^= 0xff
-    const vk = native.computeRingVerifierKey(srs, ringKeys)
-    const legacy = asReject(() => native.verifyRingVrf(srs, bad, ringKeys, kc))
-    const fast = asReject(() => native.verifyRingVrfWithKey(vk, bad, kc, ringSize))
+    const vk = native.computeRingVerifierKeyLegacy(srs, ringKeys)
+    const legacy = asReject(() => native.verifyRingVrfLegacy(srs, bad, ringKeys, kc))
+    const fast = asReject(() => native.verifyRingVrfWithKeyLegacy(vk, bad, kc, ringSize))
     expect(fast).toBe(legacy)
     expect(fast).toBe(false)
   })
@@ -57,18 +57,18 @@ describe('cached VerifierKey differential', () => {
     const { srs, ringKeys, ringSize, proof, kc } = loadFixture()
     const badKc = new Uint8Array(kc)
     badKc[0] ^= 0x01
-    const vk = native.computeRingVerifierKey(srs, ringKeys)
-    const legacy = asReject(() => native.verifyRingVrf(srs, proof, ringKeys, badKc))
-    const fast = asReject(() => native.verifyRingVrfWithKey(vk, proof, badKc, ringSize))
+    const vk = native.computeRingVerifierKeyLegacy(srs, ringKeys)
+    const legacy = asReject(() => native.verifyRingVrfLegacy(srs, proof, ringKeys, badKc))
+    const fast = asReject(() => native.verifyRingVrfWithKeyLegacy(vk, proof, badKc, ringSize))
     expect(fast).toBe(legacy)
     expect(fast).toBe(false)
   })
 
   it('a VerifierKey computed once is reusable across verifications', () => {
     const { srs, ringKeys, ringSize, proof, kc } = loadFixture()
-    const vk = native.computeRingVerifierKey(srs, ringKeys)
+    const vk = native.computeRingVerifierKeyLegacy(srs, ringKeys)
     for (let i = 0; i < 3; i++) {
-      expect(native.verifyRingVrfWithKey(vk, proof, kc, ringSize)).toBe(true)
+      expect(native.verifyRingVrfWithKeyLegacy(vk, proof, kc, ringSize)).toBe(true)
     }
   })
 })

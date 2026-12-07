@@ -8,7 +8,7 @@ import {
   verifyAuditSignature,
 } from '../utils/audit-signature.ts'
 import { type Hex, generateDevAccountValidatorKeyPair } from '../utils/core.ts'
-import { DEFAULT_JAM_VERSION } from '@pbnjam/types'
+import { DEFAULT_JAM_VERSION, type JamVersion } from '@pbnjam/types'
 import type { WorkReport, AuditAnnouncement, IValidatorSetManager, ValidatorKeyTuple } from '@pbnjam/types'
 import { generateAnnouncementSignature, verifyAnnouncementSignature } from '../utils/announcement.ts'
 import { IETFVRFVerifier } from '@pbnjam/bandersnatch-vrf'
@@ -101,6 +101,7 @@ describe('Audit Signature Functions', () => {
         new Uint8Array(96),
         blockHeaderVrfOutput,
         verifier,
+        DEFAULT_JAM_VERSION,
       )
       expect(error).toBeDefined()
       expect(error!.message).toContain('32 bytes')
@@ -112,6 +113,7 @@ describe('Audit Signature Functions', () => {
         new Uint8Array(64),
         blockHeaderVrfOutput,
         verifier,
+        DEFAULT_JAM_VERSION,
       )
       expect(error).toBeDefined()
       expect(error!.message).toContain('96 bytes')
@@ -161,6 +163,7 @@ describe('Audit Signature Functions', () => {
         genResult!.signature,
         blockHeaderVrfOutput,
         verifier,
+        DEFAULT_JAM_VERSION,
       )
       expect(error).toBeUndefined()
       expect(isValid).toBe(false)
@@ -177,6 +180,7 @@ describe('Audit Signature Functions', () => {
         genResult!.signature,
         new Uint8Array(32).fill(0xff),
         verifier,
+        DEFAULT_JAM_VERSION,
       )
       expect(error).toBeUndefined()
       expect(isValid).toBe(false)
@@ -197,6 +201,7 @@ describe('Audit Signature Functions', () => {
         mockWorkReport,
         999n,
         verifier,
+        DEFAULT_JAM_VERSION,
       )
       expect(error).toBeUndefined()
       expect(isValid).toBe(false)
@@ -266,6 +271,7 @@ describe('Audit Signature Functions', () => {
         blockHeaderVrfOutput,
         0,
         verifier,
+        DEFAULT_JAM_VERSION,
       )
       expect(error).toBeUndefined()
       expect(isValid).toBe(true)
@@ -285,6 +291,7 @@ describe('Audit Signature Functions', () => {
         blockHeaderVrfOutput,
         2n,
         verifier,
+        DEFAULT_JAM_VERSION,
         mockWorkReport,
       )
       expect(error).toBeUndefined()
@@ -399,6 +406,7 @@ describe('Audit Signature Functions', () => {
         gen0Result!.signature,
         blockHeaderVrfOutput,
         verifier,
+        DEFAULT_JAM_VERSION,
       )
       expect(verify0Error).toBeUndefined()
       expect(verify0Valid).toBe(true)
@@ -420,11 +428,59 @@ describe('Audit Signature Functions', () => {
         mockWorkReport,
         trancheNumber,
         verifier,
+        DEFAULT_JAM_VERSION,
       )
       expect(verifyNError).toBeUndefined()
       expect(verifyNValid).toBe(true)
     })
 
   })
+
+    it('should round trip audit signatures under 0.8.1', () => {
+      const jamV081: JamVersion = { major: 0, minor: 8, patch: 1 }
+      const [keyError, keyPair] = generateDevAccountValidatorKeyPair(4, jamV081)
+      expect(keyError).toBeUndefined()
+
+      const output = new Uint8Array(32).fill(7)
+
+      const [gen0Error, gen0Result] = generateTranche0AuditSignature(
+        keyPair!.bandersnatchKeyPair.privateKey,
+        output,
+        jamV081,
+      )
+      expect(gen0Error).toBeUndefined()
+      expect(gen0Result!.signature.length).toBe(96)
+
+      const [verify0Error, verify0Valid] = verifyTranche0AuditSignature(
+        keyPair!.bandersnatchKeyPair.publicKey,
+        gen0Result!.signature,
+        output,
+        verifier,
+        jamV081,
+      )
+      expect(verify0Error).toBeUndefined()
+      expect(verify0Valid).toBe(true)
+
+      const [genNError, genNResult] = generateTrancheNAuditSignature(
+        keyPair!.bandersnatchKeyPair.privateKey,
+        output,
+        mockWorkReport,
+        trancheNumber,
+        jamV081,
+      )
+      expect(genNError).toBeUndefined()
+
+      const [verifyNError, verifyNValid] = verifyTrancheNAuditSignature(
+        keyPair!.bandersnatchKeyPair.publicKey,
+        genNResult!.signature,
+        output,
+        mockWorkReport,
+        trancheNumber,
+        verifier,
+        jamV081,
+      )
+      expect(verifyNError).toBeUndefined()
+      expect(verifyNValid).toBe(true)
+    })
 
 })
